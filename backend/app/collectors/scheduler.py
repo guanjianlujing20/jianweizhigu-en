@@ -10,6 +10,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from app.database import async_session_factory
 from app.collectors.wallstreet_cn import WallstreetCNLiveCollector, WallstreetCNArticleCollector
+from app.collectors.sse_szse import SZSEAnnouncementCollector
 from config import settings
 
 logger = logging.getLogger(__name__)
@@ -58,7 +59,18 @@ def setup_schedulers():
         name="华尔街见闻文章采集",
     )
 
-    logger.info("✅ 采集器调度已配置: wallstreetcn_live, wallstreetcn_article")
+    # 深交所公告 - 每10分钟
+    scheduler.add_job(
+        run_collector,
+        args=[SZSEAnnouncementCollector],
+        kwargs={"page_size": 20},
+        trigger=IntervalTrigger(seconds=settings.collector_szse_interval),
+        id="szse_announcement",
+        replace_existing=True,
+        name="深交所公告采集",
+    )
+
+    logger.info("✅ 采集器调度已配置: wallstreetcn_live, wallstreetcn_article, szse_announcement")
 
 
 def start():
