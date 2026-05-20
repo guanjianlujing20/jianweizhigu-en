@@ -1,19 +1,43 @@
 """见微知股 API 入口"""
 
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from config import settings
 
+# 配置日志
+logging.basicConfig(
+    level=getattr(logging, settings.log_level.upper(), logging.INFO),
+    format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
+)
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期"""
-    # 启动时
-    print(f"🚀 见微知股服务启动 - log_level={settings.log_level}")
+    logger.info("🚀 见微知股服务启动中...")
+
+    # 启动采集调度器
+    try:
+        from app.collectors.scheduler import start as start_collectors
+
+        start_collectors()
+        logger.info("✅ 采集器调度已启动")
+    except Exception as e:
+        logger.warning(f"⚠️ 采集器调度启动失败: {e}")
+
     yield
-    # 关闭时
-    print("👋 见微知股服务关闭")
+
+    # 关闭
+    try:
+        from app.collectors.scheduler import stop as stop_collectors
+
+        stop_collectors()
+    except Exception:
+        pass
+    logger.info("👋 见微知股服务关闭")
 
 
 app = FastAPI(
@@ -37,6 +61,27 @@ app.add_middleware(
 async def health():
     """健康检查"""
     return {"status": "ok", "version": "0.1.0"}
+
+
+@app.get("/api/v1/collectors/status")
+async def collector_status():
+    """采集器状态"""
+    try:
+        from app.collectors.scheduler import scheduler
+
+        jobs = []
+        for job in scheduler.get_jobs():
+            jobs.append(
+                {
+                    "id": job.id,
+                    "name": job.name,
+                    "next_run": str(job.next_run_time) if job.next_run_time else None,
+                    "interval": str(job.trigger.interval) if hasattr(job.trigger, "interval") else None,
+                }
+            )
+        return {"status": "running" if scheduler.running else "stopped", "jobs": jobs}
+    except Exception as e:
+        return {"status": "error", "error": str(e)}
 
 
 @app.get("/")
