@@ -6,8 +6,8 @@ from typing import Optional
 
 class Settings(BaseSettings):
     # 数据库
-    database_url: str = "postgresql+asyncpg://jianweizhigu:jwzg_dev_2026@110.42.189.221:5432/jianweizhigu"
-    database_url_sync: str = "postgresql+psycopg2://jianweizhigu:jwzg_dev_2026@110.42.189.221:5432/jianweizhigu"
+    database_url: str = "postgresql+asyncpg://jianweizhigu:jwzg_dev_2026@127.0.0.1:5432/jianweizhigu"
+    database_url_sync: str = "postgresql+psycopg2://jianweizhigu:jwzg_dev_2026@127.0.0.1:5432/jianweizhigu"
 
     # Redis
     redis_url: str = "redis://110.42.189.221:6379/0"

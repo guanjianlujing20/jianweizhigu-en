@@ -22,18 +22,15 @@ async def lifespan(app: FastAPI):
     # 启动采集调度器
     try:
         from app.collectors.scheduler import start as start_collectors
-
         start_collectors()
-        logger.info("✅ 采集器调度已启动")
+        logger.info("✅ 采集器+评分调度已启动")
     except Exception as e:
-        logger.warning(f"⚠️ 采集器调度启动失败: {e}")
+        logger.warning(f"⚠️ 调度启动失败: {e}")
 
     yield
 
-    # 关闭
     try:
         from app.collectors.scheduler import stop as stop_collectors
-
         stop_collectors()
     except Exception:
         pass
@@ -43,7 +40,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="见微知股 API",
     description="A股上市公司新闻影响评分系统",
-    version="0.1.0",
+    version="0.2.0",
     lifespan=lifespan,
 )
 
@@ -55,6 +52,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 注册路由
+from app.api.timeline import router as timeline_router
+from app.api.companies import router as companies_router
+from app.api.search import router as search_router
+app.include_router(timeline_router)
+app.include_router(companies_router)
+app.include_router(search_router)
 
 
 @app.get("/api/v1/health")
