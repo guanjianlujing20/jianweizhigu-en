@@ -11,6 +11,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 from app.database import async_session_factory
 from app.collectors.wallstreet_cn import WallstreetCNLiveCollector, WallstreetCNArticleCollector
 from app.collectors.sse_szse import SZSEAnnouncementCollector
+from app.collectors.akshare_collectors import CLSCollector, EastMoneyGlobalCollector, CCTVNewsCollector
 from config import settings
 
 logger = logging.getLogger(__name__)
@@ -70,7 +71,27 @@ def setup_schedulers():
         name="深交所公告采集",
     )
 
-    logger.info("✅ 采集器调度已配置: wallstreetcn_live, wallstreetcn_article, szse_announcement")
+    # 财联社电报 - 每5分钟（A级信源）
+    scheduler.add_job(
+        run_collector,
+        args=[CLSCollector],
+        trigger=IntervalTrigger(seconds=settings.collector_live_interval),
+        id="cls_telegraph",
+        replace_existing=True,
+        name="财联社电报采集",
+    )
+
+    # 东方财富全球财经 - 每10分钟
+    scheduler.add_job(
+        run_collector,
+        args=[EastMoneyGlobalCollector],
+        trigger=IntervalTrigger(seconds=600),
+        id="eastmoney_global",
+        replace_existing=True,
+        name="东方财富全球财经采集",
+    )
+
+    logger.info("✅ 采集器调度已配置: wallstreetcn_live, wallstreetcn_article, szse_announcement, cls_telegraph, eastmoney_global")
 
 
 def start():
