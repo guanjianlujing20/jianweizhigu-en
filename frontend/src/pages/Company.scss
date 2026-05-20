@@ -1,0 +1,79 @@
+.company-page {
+  .back-link {
+    display: inline-block;
+    padding: 12px 24px;
+    font-size: 14px;
+    color: var(--accent-blue);
+    cursor: pointer;
+  }
+
+  .company-header {
+    .name { font-size: 24px; font-weight: 700; color: #fff; display: inline; margin-right: 10px; }
+    .code-tag { font-size: 14px; color: var(--accent-blue); font-weight: 600; }
+    .industry { font-size: 14px; color: var(--text-secondary); margin-top: 8px; }
+    .business { font-size: 13px; color: #999; margin-top: 8px; line-height: 1.5; }
+  }
+
+  .dashboard {
+    h3 { font-size: 15px; margin-bottom: 16px; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+
+      .metric {
+        text-align: center;
+        padding: 12px;
+        background: rgba(255,255,255,0.03);
+        border-radius: 12px;
+
+        .m-value {
+          display: block;
+          font-size: 28px;
+          font-weight: 700;
+          &.positive { color: var(--accent-green); }
+          &.negative { color: var(--accent-red); }
+        }
+        .m-label {
+          display: block;
+          font-size: 12px;
+          color: var(--text-secondary);
+          margin-top: 4px;
+        }
+      }
+    }
+  }
+
+  .section-title {
+    font-size: 15px;
+    font-weight: 600;
+    padding: 16px 24px 8px;
+  }
+
+  .related-item {
+    .r-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      .score-badge { font-size: 12px; }
+      .r-time { font-size: 12px; color: var(--text-secondary); }
+    }
+    .r-title { font-size: 14px; color: #fff; margin-bottom: 6px; line-height: 1.4; }
+    .r-reason { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+  }
+
+  .loading {
+    text-align: center; padding: 80px 24px; color: var(--text-secondary); font-size: 14px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid var(--bg-card);
+    border-top-color: var(--accent-green);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+}

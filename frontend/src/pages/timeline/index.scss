@@ -1,0 +1,92 @@
+@import '../../app';
+
+.timeline-page {
+  min-height: 100vh;
+
+  .header {
+    padding: 32px 24px 16px;
+    
+    .title {
+      font-size: 40px;
+      font-weight: bold;
+      color: #fff;
+    }
+    .subtitle {
+      font-size: 24px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+  }
+
+  .news-list {
+    padding-bottom: 40px;
+  }
+
+  .news-card {
+    .news-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .source-rank {
+      font-weight: bold;
+      font-size: 20px;
+    }
+
+    .source-name {
+      font-size: 22px;
+      color: var(--text-secondary);
+      flex: 1;
+    }
+
+    .news-time {
+      font-size: 20px;
+      color: var(--text-secondary);
+    }
+
+    .news-title {
+      font-size: 28px;
+      color: #fff;
+      line-height: 1.5;
+    }
+
+    .impacts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+
+      .score-badge {
+        display: flex;
+        gap: 8px;
+        padding: 6px 16px;
+        border-radius: 20px;
+        font-size: 22px;
+
+        .company-name {
+          font-weight: 500;
+        }
+        .score-val {
+          font-weight: bold;
+        }
+      }
+    }
+
+    .no-impact {
+      display: block;
+      margin-top: 12px;
+      font-size: 22px;
+      color: var(--text-secondary);
+    }
+  }
+
+  .loading {
+    display: block;
+    text-align: center;
+    padding: 60px;
+    color: var(--text-secondary);
+    font-size: 28px;
+  }
+}

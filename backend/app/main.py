@@ -61,6 +61,24 @@ app.include_router(timeline_router)
 app.include_router(companies_router)
 app.include_router(search_router)
 
+# 挂载前端静态文件（必须在API路由之后，但需要在根路由之前）
+from fastapi.staticfiles import StaticFiles
+import os
+frontend_dist = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "frontend", "dist")
+if os.path.exists(frontend_dist):
+    app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="frontend")
+    logger.info(f"✅ 前端静态文件已挂载: {frontend_dist}")
+    logger.info(f"   API 在 /api/v1/*  前端在 /")
+else:
+    logger.warning(f"⚠️ 前端构建目录不存在: {frontend_dist}")
+    @app.get("/")
+    async def root():
+        return {
+            "name": "见微知股",
+            "version": "0.2.0",
+            "docs": "/docs",
+        }
+
 
 @app.get("/api/v1/health")
 async def health():

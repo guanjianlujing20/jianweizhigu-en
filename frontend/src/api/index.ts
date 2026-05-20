@@ -1,0 +1,54 @@
+const API_BASE = '/api/v1'
+
+export interface NewsItem {
+  id: number; title: string; summary: string | null
+  source: { code: string; rank: string }
+  news_type: string | null; published_at: string | null
+  top_companies: CompanyImpact[]
+  impact_count: number
+}
+
+export interface CompanyImpact {
+  code: string; short_name: string; industry: string
+  score: number; raw_score: number | null
+  reason: string; is_direct: boolean
+  decay_rate: number; confidence: number
+}
+
+export interface CompanyBrief {
+  code: string; short_name: string; name?: string
+  industry?: string; market?: string; main_business?: string
+}
+
+export interface CompanyDetail {
+  company: CompanyBrief & { intro?: string; website?: string; list_date?: string }
+  dashboard: { total_news: number; total_score: number; positive_news: number; negative_news: number }
+  related_news: Array<{ title: string; score: number; reason: string; is_direct: boolean; published_at: string | null }>
+}
+
+class ApiClient {
+  private async get<T>(path: string, params?: Record<string, any>): Promise<T> {
+    const query = params ? '?' + new URLSearchParams(
+      Object.entries(params).filter(([_, v]) => v !== undefined && v !== '')
+        .map(([k, v]) => [k, String(v)])
+    ).toString() : ''
+    const res = await fetch(`${API_BASE}${path}${query}`)
+    if (!res.ok) throw new Error(`API ${res.status}`)
+    return res.json()
+  }
+
+  getTimeline(params?: { source?: string; limit?: number; offset?: number }) {
+    return this.get<{ items: NewsItem[]; total: number }>('/timeline', params)
+  }
+  getCompanies(params?: { keyword?: string; industry?: string; limit?: number }) {
+    return this.get<{ items: CompanyBrief[]; total: number }>('/companies', params)
+  }
+  getCompany(code: string, days?: number) {
+    return this.get<CompanyDetail>(`/companies/${code}`, { days })
+  }
+  search(q: string) {
+    return this.get<{ companies: CompanyBrief[]; news: NewsItem[] }>('/search', { q })
+  }
+}
+
+export const api = new ApiClient()

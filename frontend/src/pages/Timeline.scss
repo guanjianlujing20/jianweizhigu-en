@@ -1,0 +1,55 @@
+.timeline {
+  .loading {
+    text-align: center;
+    padding: 60px 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid var(--bg-card);
+    border-top-color: var(--accent-green);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .news-card {
+    .news-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12px;
+
+      .badge {
+        font-weight: 700; font-size: 13px;
+      }
+      .source { color: var(--text-secondary); flex: 1; }
+      .time { color: var(--text-secondary); }
+    }
+
+    .news-title {
+      font-size: 15px;
+      line-height: 1.5;
+      color: #f0f0f0;
+    }
+
+    .impacts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+
+      .score-badge {
+        font-size: 12px;
+        cursor: pointer;
+        &:hover { opacity: 0.85; }
+      }
+    }
+  }
+}
