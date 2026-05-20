@@ -1,0 +1,15 @@
+[Unit]
+Description=见微知股 FastAPI Service
+After=network.target postgresql.service redis.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/jianweizhigu/backend
+ExecStart=/root/miniconda3/bin/uvicorn app.main:app --host 0.0.0.0 --port 8001 --workers 2
+Restart=always
+RestartSec=5
+EnvironmentFile=/root/jianweizhigu/backend/.env
+
+[Install]
+WantedBy=multi-user.target
