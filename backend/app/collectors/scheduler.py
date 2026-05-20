@@ -1,4 +1,4 @@
-"""采集器调度器 - 基于 APScheduler 定时运行"""
+"""采集器调度器 + AI评分管线"""
 
 import logging
 from datetime import datetime, timezone
@@ -12,6 +12,8 @@ from app.database import async_session_factory
 from app.collectors.wallstreet_cn import WallstreetCNLiveCollector, WallstreetCNArticleCollector
 from app.collectors.sse_szse import SZSEAnnouncementCollector
 from app.collectors.akshare_collectors import CLSCollector, EastMoneyGlobalCollector, CCTVNewsCollector
+from app.engine.pipeline import process_unscored_news
+from app.engine.decay import run_decay
 from config import settings
 
 logger = logging.getLogger(__name__)
@@ -29,14 +31,16 @@ async def run_collector(collector_class, **kwargs):
             f"采集完成 [{result['source']}]: "
             f"获取 {result['fetched']} 条, 新增 {result['saved']} 条"
         )
-        # 如果新增了新闻，可以触发评分
         if result.get("saved", 0) > 0:
-            logger.info(f"  → 新增 {result['saved']} 条新闻, 等待AI评分引擎处理")
+            logger.info(f"  → 新增 {result['saved']} 条新闻, 触发AI评分")
+            # 有新新闻时触发评分
+            await process_unscored_news(api_key=settings.deepseek_api_key)
+            await db.commit()
     return result
 
 
 def setup_schedulers():
-    """配置所有采集器定时任务"""
+    """配置所有定时任务"""
 
     # 华尔街见闻快讯 - 每5分钟
     scheduler.add_job(
@@ -91,7 +95,35 @@ def setup_schedulers():
         name="东方财富全球财经采集",
     )
 
-    logger.info("✅ 采集器调度已配置: wallstreetcn_live, wallstreetcn_article, szse_announcement, cls_telegraph, eastmoney_global")
+    # AI评分引擎 - 每2分钟处理未评分新闻
+    scheduler.add_job(
+        process_unscored_news,
+        kwargs={"api_key": settings.deepseek_api_key},
+        trigger=IntervalTrigger(seconds=120),
+        id="ai_scoring",
+        replace_existing=True,
+        name="AI评分引擎",
+    )
+
+    # 衰减计算 - 每5分钟
+    async def decay_job():
+        async with async_session_factory() as db:
+            updated = await run_decay(db)
+            await db.commit()
+            if updated > 0:
+                logger.info(f"⏱️ 衰减更新完成")
+
+    scheduler.add_job(
+        decay_job,
+        trigger=IntervalTrigger(seconds=300),
+        id="score_decay",
+        replace_existing=True,
+        name="评分衰减引擎",
+    )
+
+    logger.info(
+        "✅ 调度已配置: 5个采集器 + AI评分引擎 + 衰减引擎"
+    )
 
 
 def start():
@@ -99,11 +131,11 @@ def start():
     if not scheduler.running:
         setup_schedulers()
         scheduler.start()
-        logger.info("🚀 采集器调度器已启动")
+        logger.info("🚀 见微知股调度系统已启动")
 
 
 def stop():
     """停止调度器"""
     if scheduler.running:
         scheduler.shutdown(wait=False)
-        logger.info("🛑 采集器调度器已停止")
+        logger.info("🛑 见微知股调度系统已停止")

@@ -1,0 +1,277 @@
+"""DeepSeek AI评分引擎
+
+两阶段：
+1. 新闻解析 - 提取实体、分类、情绪
+2. 定向评分 - 对每条新闻-公司对打分 (-1 ~ +1)
+"""
+
+import json
+import logging
+from datetime import datetime, timezone
+from typing import Optional
+from openai import AsyncOpenAI
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from config import settings
+from app.engine.matcher import CompanyMatcher
+
+logger = logging.getLogger(__name__)
+
+# Few-shot 示例
+FEW_SHOT_EXAMPLES = [
+    {
+        "role": "user",
+        "content": (
+            '新闻：特斯拉砍单宁德时代，供应商通知将减少电池采购量\n'
+            '请分析这条新闻对以下公司的影响，用JSON格式输出评分结果。'
+        ),
+    },
+    {
+        "role": "assistant",
+        "content": (
+            '{\n'
+            '  "news_type": "supply",\n'
+            '  "sentiment": "negative",\n'
+            '  "summary": "特斯拉通知宁德时代将减少电池采购量",\n'
+            '  "impacts": [\n'
+            '    {"code": "300750", "score": -0.85, "reason": "被大客户砍单，直接影响营收和产能利用率", "is_direct": true},\n'
+            '    {"code": "300014", "score": 0.30, "reason": "竞争对手可能承接特斯拉订单转移", "is_direct": false},\n'
+            '    {"code": "002460", "score": -0.15, "reason": "上游锂资源需求间接减少", "is_direct": false}\n'
+            '  ]\n'
+            '}'
+        ),
+    },
+    {
+        "role": "user",
+        "content": (
+            '新闻：贵州茅台2025年净利润同比增长15%，拟10派300元\n'
+            '请分析这条新闻对以下公司的影响，用JSON格式输出评分结果。'
+        ),
+    },
+    {
+        "role": "assistant",
+        "content": (
+            '{\n'
+            '  "news_type": "earnings",\n'
+            '  "sentiment": "positive",\n'
+            '  "summary": "茅台净利润增长15%，大额分红",\n'
+            '  "impacts": [\n'
+            '    {"code": "600519", "score": 0.70, "reason": "业绩超预期+高分红，直接利好", "is_direct": true},\n'
+            '    {"code": "000858", "score": 0.25, "reason": "白酒龙头业绩提振行业信心，间接利好", "is_direct": false}\n'
+            '  ]\n'
+            '}'
+        ),
+    },
+]
+
+
+class ScoringEngine:
+    """AI评分引擎"""
+
+    def __init__(self, api_key: Optional[str] = None):
+        self.api_key = api_key or settings.deepseek_api_key
+        self.client = None
+        self.matcher = CompanyMatcher()
+        self._model = settings.deepseek_model
+        self._base_url = settings.deepseek_base_url
+
+    async def _ensure_client(self):
+        if not self.client and self.api_key:
+            self.client = AsyncOpenAI(
+                api_key=self.api_key,
+                base_url=self._base_url,
+            )
+
+    def is_ready(self) -> bool:
+        """引擎是否可用"""
+        return bool(self.api_key)
+
+    async def _parse_news(self, title: str, content: str) -> dict:
+        """阶段1: 解析新闻"""
+        if not self.client:
+            return {"entities": [], "news_type": "industry", "sentiment": "neutral", "summary": title}
+
+        text_input = f"标题：{title}\n正文：{(content or title)[:2000]}"
+
+        messages = [
+            {"role": "system", "content": (
+                "你是一个A股新闻分析专家。分析以下新闻，输出JSON格式：\n"
+                "{\n"
+                '  "news_type": "policy|earnings|supply|lawsuit|industry|hr|rumor",\n'
+                '  "sentiment": "positive|negative|neutral",\n'
+                '  "summary": "一句话总结(20字以内)"\n'
+                "}"
+            )},
+            {"role": "user", "content": text_input},
+        ]
+
+        try:
+            resp = await self.client.chat.completions.create(
+                model=self._model,
+                messages=messages,
+                response_format={"type": "json_object"},
+                temperature=0.1,
+                max_tokens=500,
+            )
+            data = json.loads(resp.choices[0].message.content)
+            return {
+                "news_type": data.get("news_type", "industry"),
+                "sentiment": data.get("sentiment", "neutral"),
+                "summary": data.get("summary", title[:20]),
+            }
+        except Exception as e:
+            logger.warning(f"新闻解析失败: {e}")
+            return {"news_type": "industry", "sentiment": "neutral", "summary": title[:20]}
+
+    async def _score_companies(
+        self,
+        title: str,
+        content: str,
+        news_type: str,
+        matched_companies: list[dict],
+    ) -> list[dict]:
+        """阶段2: 对匹配到的公司评分"""
+        if not self.client or not matched_companies:
+            return []
+
+        # 构建公司列表字符串
+        company_list = "\n".join(
+            [f'{c["code"]}: {c["short_name"]} ({c["industry"]})' for c in matched_companies]
+        )
+
+        text_input = f"标题：{title}\n正文：{(content or title)[:2000]}\n\n相关公司：\n{company_list}"
+
+        # 构建 few-shot 示例
+        messages = [
+            {"role": "system", "content": (
+                "你是A股新闻影响评分专家。分析新闻对每家公司的影响，输出JSON数组。\n"
+                "评分规则：\n"
+                "- +1.0: 重大利好（政策利好、业绩暴增、大订单）\n"
+                "- +0.5: 一般利好（行业回暖、小幅增长）\n"
+                "- 0.0: 无明显影响\n"
+                "- -0.5: 一般利空（行业下滑、小幅亏损）\n"
+                "- -1.0: 重大利空（政策打击、业绩暴雷、诉讼败诉）\n"
+                "输出格式：[{\"code\": \"300750\", \"score\": -0.85, \"reason\": \"原因\", \"is_direct\": true}]"
+            )},
+        ]
+
+        # 加 few-shot 示例
+        for ex in FEW_SHOT_EXAMPLES:
+            messages.append(ex)
+
+        messages.append({"role": "user", "content": text_input})
+
+        try:
+            resp = await self.client.chat.completions.create(
+                model=self._model,
+                messages=messages,
+                response_format={"type": "json_object"},
+                temperature=0.1,
+                max_tokens=1000,
+            )
+            data = json.loads(resp.choices[0].message.content)
+
+            # 兼容两种输出格式：顶层数组 或 impacts 字段
+            scores = data if isinstance(data, list) else data.get("impacts", [])
+
+            # 过滤掉在匹配列表之外的公司
+            valid_codes = {c["code"] for c in matched_companies}
+            return [s for s in scores if s.get("code") in valid_codes]
+
+        except Exception as e:
+            logger.warning(f"评分失败: {e}")
+            return []
+
+    async def score_news(
+        self,
+        db: AsyncSession,
+        news_id: int,
+        title: str,
+        content: str,
+    ) -> int:
+        """对一条新闻执行完整评分流程
+
+        返回: 评分的公司数量
+        """
+        if not self.is_ready():
+            logger.warning("⚠️ DeepSeek API Key 未配置，跳过AI评分")
+            return 0
+
+        await self._ensure_client()
+
+        # 1. 匹配相关公司
+        matched = await self.matcher.match(f"{title} {content}", db)
+        if not matched:
+            logger.info(f"  新闻 #{news_id}: 未匹配到公司，跳过")
+            # 标记为已评分（虽然没匹配到公司）
+            await db.execute(
+                text("UPDATE news SET is_scored = TRUE WHERE id = :nid"),
+                {"nid": news_id},
+            )
+            return 0
+
+        # 2. AI评分
+        scores = await self._score_companies(title, content, "industry", matched)
+        if not scores:
+            logger.info(f"  新闻 #{news_id}: AI评分返回空")
+            await db.execute(
+                text("UPDATE news SET is_scored = TRUE WHERE id = :nid"),
+                {"nid": news_id},
+            )
+            return 0
+
+        # 3. 入库
+        now = datetime.now(timezone.utc)
+        saved = 0
+        for s in scores:
+            score_val = max(-1.0, min(1.0, float(s.get("score", 0))))
+            company_code = s.get("code", "")
+            reason = s.get("reason", "")[:500]
+            is_direct = s.get("is_direct", True)
+            confidence = s.get("confidence", 0.7)
+
+            # 找 company_id
+            company = await db.execute(
+                text("SELECT id FROM companies WHERE code = :code"),
+                {"code": company_code},
+            )
+            company_row = company.fetchone()
+            if not company_row:
+                continue
+
+            # 确定衰减类型
+            decay_type = "short"  # 短效默认
+            if abs(score_val) >= 0.7:
+                decay_type = "long"  # 重大消息长期影响
+            elif abs(score_val) >= 0.3:
+                decay_type = "medium"
+
+            await db.execute(
+                text("""
+                    INSERT INTO scores (news_id, company_id, score, raw_score, reason, is_direct, confidence, decay_type, decay_rate, created_at, updated_at)
+                    VALUES (:nid, :cid, :score, :raw, :reason, :direct, :conf, :dtype, 1.0, :now, :now)
+                    ON CONFLICT DO NOTHING
+                """),
+                {
+                    "nid": news_id,
+                    "cid": company_row[0],
+                    "score": score_val,
+                    "raw": score_val,
+                    "reason": reason,
+                    "direct": is_direct,
+                    "conf": confidence,
+                    "dtype": decay_type,
+                    "now": now,
+                },
+            )
+            saved += 1
+
+        # 标记新闻已评分
+        await db.execute(
+            text("UPDATE news SET is_scored = TRUE, news_type = :ntype WHERE id = :nid"),
+            {"ntype": "industry", "nid": news_id},
+        )
+
+        logger.info(f"  ✅ 新闻 #{news_id}: 匹配 {len(matched)} 家, 评分 {saved} 家")
+        return saved
