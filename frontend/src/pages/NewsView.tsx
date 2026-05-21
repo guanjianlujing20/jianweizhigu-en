@@ -81,7 +81,14 @@ export default function NewsView() {
                   <span className="flex-1" />
                   {item.published_at && (
                     <span style={{ color: '#9ca3af' }}>
-                      {new Date(item.published_at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}
+                      {(() => {
+                        const d = new Date(item.published_at)
+                        const today = new Date()
+                        const isToday = d.toDateString() === today.toDateString()
+                        return isToday
+                          ? d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+                          : d.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+                      })()}
                     </span>
                   )}
                 </div>
