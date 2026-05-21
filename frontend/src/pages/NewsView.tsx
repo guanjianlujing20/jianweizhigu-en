@@ -11,6 +11,7 @@ const SOURCE_NAMES: Record<string, string> = {
   news_cctv: '央视新闻',
   wallstreetcn_article: '华尔街见闻',
   sse_announcement: '上交所公告',
+  cninfo: '巨潮资讯网',
 }
 
 export default function NewsView() {
