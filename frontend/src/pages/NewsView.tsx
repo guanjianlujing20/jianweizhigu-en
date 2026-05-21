@@ -113,37 +113,16 @@ export default function NewsView() {
           <span className="text-[10px] tabular-nums" style={{ color: scoreThreshold > 0 ? '#dc2626' : '#bbb' }}>
             {scoreThreshold > 0 ? `-${scoreThreshold.toFixed(1)}` : '-1'}
           </span>
-          <div className="relative flex-1 h-5 flex items-center cursor-pointer" style={{ touchAction: 'none' }}
-            onClick={e => {
-              const rect = e.currentTarget.getBoundingClientRect()
-              const x = e.clientX - rect.left
-              const pct = x / rect.width
-              const val = Math.round(Math.max(0, (pct - 0.5) * 2 * 10) / 10)
-              setScoreThreshold(Math.min(1, Math.max(0, val)))
-            }}>
-            <div className="absolute left-0 right-0 h-[3px] rounded-full pointer-events-none" style={{ background: '#e8e8e8' }} />
-            <div className="absolute h-[3px] rounded-full transition-all pointer-events-none" style={{
-              left: '50%',
-              width: scoreThreshold > 0 ? `${scoreThreshold * 50}%` : '0%',
-              background: scoreThreshold > 0 ? '#059669' : 'transparent',
-            }} />
-            <div className="absolute h-[3px] rounded-full transition-all pointer-events-none" style={{
-              right: '50%',
-              width: scoreThreshold > 0 ? `${scoreThreshold * 50}%` : '0%',
-              background: scoreThreshold > 0 ? '#dc2626' : 'transparent',
-            }} />
-            {scoreThreshold === 0 && (
-              <div className="absolute left-1/2 -ml-[5px] w-[10px] h-[10px] rounded-full border-2 z-[5] pointer-events-none" 
-                style={{ background: '#fff', borderColor: '#bbb' }} />
-            )}
-            {scoreThreshold > 0 && (
-              <div className="absolute w-[10px] h-[10px] rounded-full border-2 z-[5] transition-all pointer-events-none"
-                style={{
-                  left: `calc(50% + ${scoreThreshold * 50}% - 5px)`,
-                  background: '#fff', borderColor: '#059669',
-                }} />
-            )}
-          </div>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.1"
+            value={scoreThreshold}
+            onChange={e => setScoreThreshold(parseFloat(e.target.value))}
+            className="flex-1 cursor-pointer"
+            style={{ accentColor: '#111', height: '4px', minHeight: '20px', margin: 0 }}
+          />
           <span className="text-[10px] tabular-nums" style={{ color: scoreThreshold > 0 ? '#059669' : '#bbb' }}>
             {scoreThreshold > 0 ? `+${scoreThreshold.toFixed(1)}` : '+1'}
           </span>
