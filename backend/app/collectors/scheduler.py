@@ -11,6 +11,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 from app.database import async_session_factory
 from app.collectors.wallstreet_cn import WallstreetCNLiveCollector, WallstreetCNArticleCollector
 from app.collectors.sse_szse import SZSEAnnouncementCollector, SSEAnnouncementCollector
+from app.collectors.cninfo import CninfoCollector
 from app.collectors.akshare_collectors import CLSCollector, EastMoneyGlobalCollector, CCTVNewsCollector
 from app.engine.pipeline import process_unscored_news
 from app.engine.decay import run_decay
@@ -64,26 +65,14 @@ def setup_schedulers():
         name="华尔街见闻文章采集",
     )
 
-    # 深交所公告 - 每10分钟（翻5页，每页50条）
+    # 巨潮资讯网（深交所+上交所+北交所公告）- 每10分钟
     scheduler.add_job(
         run_collector,
-        args=[SZSEAnnouncementCollector],
-        kwargs={"page_size": 50},
+        args=[CninfoCollector],
         trigger=IntervalTrigger(seconds=settings.collector_szse_interval),
-        id="szse_announcement",
+        id="cninfo",
         replace_existing=True,
-        name="深交所公告采集",
-    )
-
-    # 上交所公告 - 每10分钟
-    scheduler.add_job(
-        run_collector,
-        args=[SSEAnnouncementCollector],
-        kwargs={"page_size": 20},
-        trigger=IntervalTrigger(seconds=settings.collector_szse_interval),
-        id="sse_announcement",
-        replace_existing=True,
-        name="上交所公告采集",
+        name="巨潮资讯网公告采集",
     )
 
     # 财联社电报 - 每5分钟（A级信源）

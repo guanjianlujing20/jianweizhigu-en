@@ -3,10 +3,9 @@ import { Card } from '@/components/ui/card'
 const sources = [
   { name: '财联社电报', level: 'A', desc: '实时 A 股快讯，7x24 小时财经新闻', method: 'akshare' },
   { name: '华尔街见闻', level: 'B', desc: '实时快讯 + 深度财经文章', method: 'REST API（公开）' },
-  { name: '深交所公告', level: 'S', desc: '深交所上市公司官方公告', method: 'POST JSON API' },
+  { name: '巨潮资讯网', level: 'S', desc: '深交所+上交所+北交所全量公告（权威信源）', method: 'POST JSON API' },
   { name: '东方财富', level: 'B', desc: '全球财经新闻聚合', method: 'akshare' },
   { name: '央视新闻', level: 'B', desc: '央视新闻频道', method: 'akshare' },
-  { name: '上交所公告', level: 'S', desc: '上交所上市公司官方公告', method: 'JSONP API（调试中）' },
 ]
 
 export default function SourcesView() {
