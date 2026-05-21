@@ -69,7 +69,6 @@ export default function NewsView() {
   const [items, setItems] = useState<NewsItem[]>([])
   const [loading, setLoading] = useState(true)
   const [sourceFilter, setSourceFilter] = useState('')
-  const [typeFilter, setTypeFilter] = useState('')
   const [scoreThreshold, setScoreThreshold] = useState(0)
 
   useEffect(() => {
@@ -85,13 +84,10 @@ export default function NewsView() {
       ? new Date(item.published_at).toDateString()
       : 'unknown'
     if (!acc[key]) acc[key] = []
-    // Apply type filter + score threshold filter
-    if (!typeFilter || item.news_type === typeFilter) {
-      // Score threshold: check if any top company has |score| >= threshold
-      const passesScore = scoreThreshold === 0 || item.top_companies.some(c => Math.abs(c.score) >= scoreThreshold)
-      if (passesScore) {
-        acc[key].push(item)
-      }
+    // Apply score threshold filter
+    const passesScore = scoreThreshold === 0 || item.top_companies.some(c => Math.abs(c.score) >= scoreThreshold)
+    if (passesScore) {
+      acc[key].push(item)
     }
     return acc
   }, {})
@@ -111,42 +107,12 @@ export default function NewsView() {
 
   return (
     <div style={{ margin: '0 auto', padding: '24px 28px', maxWidth: 'none' }}>
-      {/* === Category filter pills === */}
-      <div className="flex items-center gap-1.5 flex-wrap pb-4 mb-3" style={{ borderBottom: '1px solid #e8e8e8' }}>
-        {NEWS_TYPES.map(t => (
-          <button
-            key={t.key}
-            onClick={() => setTypeFilter(t.key)}
-            className="text-xs px-3 py-1.5 rounded-full transition-all cursor-pointer border-none"
-            style={{
-              background: typeFilter === t.key ? '#111' : '#f0f0f0',
-              color: typeFilter === t.key ? '#fff' : '#666',
-              fontWeight: typeFilter === t.key ? 500 : 400,
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-
-        {/* Source filter */}
-        <select
-          className="text-xs px-3 py-1.5 rounded-full outline-none cursor-pointer ml-auto border-none"
-          style={{ background: '#f0f0f0', color: '#666' }}
-          value={sourceFilter}
-          onChange={e => setSourceFilter(e.target.value)}
-        >
-          <option value="">全部信源</option>
-          {sourceOptions.map(s => (
-            <option key={s.code} value={s.code}>{s.name}</option>
-          ))}
-        </select>
-      </div>
-
-      {/* === Score threshold slider === */}
+      {/* === Filter bar: score slider + source === */}
       <div className="flex items-center gap-3 pb-4 mb-3" style={{ borderBottom: '1px solid #e8e8e8' }}>
-        <span className="text-[11px] whitespace-nowrap" style={{ color: '#999' }}>评分筛选</span>
         <div className="flex items-center gap-2 flex-1">
-          <span className="text-[10px]" style={{ color: '#bbb' }}>全部</span>
+          <span className="text-[10px] tabular-nums" style={{ color: scoreThreshold > 0 ? '#dc2626' : '#bbb' }}>
+            {scoreThreshold > 0 ? `-${scoreThreshold.toFixed(1)}` : '-1'}
+          </span>
           <input
             type="range"
             min="0"
@@ -157,13 +123,11 @@ export default function NewsView() {
             className="flex-1 cursor-pointer"
             style={{ accentColor: '#111', height: '4px' }}
           />
-          <span className="text-[10px]" style={{ color: '#bbb' }}>强影响</span>
-        </div>
-        {scoreThreshold > 0 && (
-          <span className="text-[11px] px-2 py-0.5 rounded" style={{ background: '#f0f0f0', color: '#888' }}>
-            |评分| ≥ {scoreThreshold.toFixed(1)}
+          <span className="text-[10px] tabular-nums" style={{ color: scoreThreshold > 0 ? '#059669' : '#bbb' }}>
+            {scoreThreshold > 0 ? `+${scoreThreshold.toFixed(1)}` : '+1'}
           </span>
-        )}
+        </div>
+
         {scoreThreshold > 0 && (
           <button
             onClick={() => setScoreThreshold(0)}
@@ -173,6 +137,21 @@ export default function NewsView() {
             清除
           </button>
         )}
+
+        <div className="w-px h-4" style={{ background: '#e8e8e8' }} />
+
+        {/* Source filter */}
+        <select
+          className="text-xs px-3 py-1.5 rounded-full outline-none cursor-pointer border-none shrink-0"
+          style={{ background: '#f0f0f0', color: '#666' }}
+          value={sourceFilter}
+          onChange={e => setSourceFilter(e.target.value)}
+        >
+          <option value="">全部信源</option>
+          {sourceOptions.map(s => (
+            <option key={s.code} value={s.code}>{s.name}</option>
+          ))}
+        </select>
       </div>
 
       {/* === Timeline === */}
