@@ -3,7 +3,7 @@ const API_BASE = '/api/v1'
 export interface NewsItem {
   id: number; title: string; summary: string | null
   source: { code: string; rank: string }
-  news_type: string | null; published_at: string | null
+  news_type: string | null; published_at: string | null; url: string | null
   top_companies: CompanyImpact[]
   impact_count: number
 }

@@ -28,7 +28,7 @@ def get_timeline(
     rows = db.execute(
         text(f"""
             SELECT n.id, n.title, n.summary, n.source_code, n.source_rank,
-                   n.news_type, n.published_at, n.collected_at, n.author
+                   n.news_type, n.published_at, n.collected_at, n.author, n.url
             FROM news n WHERE {where_clause}
             ORDER BY n.published_at DESC NULLS LAST, n.id DESC
             LIMIT :limit OFFSET :offset
@@ -62,6 +62,7 @@ def get_timeline(
             "published_at": str(row[6]) if row[6] else None,
             "collected_at": str(row[7]) if row[7] else None,
             "author": row[8],
+            "url": row[9],
             "top_companies": [
                 {
                     "code": s[6], "short_name": s[7], "industry": s[8],

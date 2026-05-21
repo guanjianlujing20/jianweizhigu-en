@@ -157,7 +157,7 @@ class CninfoCollector(BaseCollector):
             "title": title.strip(),
             "content": content.strip(),
             "summary": title.strip(),
-            "url": url,
+            "url": pdf_url or url,  # PDF 链接优先
             "author": sec_name or plate,
             "news_type": "announcement",
             "published_at": pub_time,
