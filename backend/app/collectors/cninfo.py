@@ -134,7 +134,7 @@ class CninfoCollector(BaseCollector):
 
         # PDF 链接
         adjunct_url = raw.get("adjunctUrl") or ""
-        pdf_url = f"https://www.cninfo.com.cn/new/{adjunct_url}" if adjunct_url else ""
+        pdf_url = f"https://static.cninfo.com.cn/{adjunct_url}" if adjunct_url else ""
 
         # 公告类型
         ann_type = raw.get("announcementType") or ""
