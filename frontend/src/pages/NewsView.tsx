@@ -106,24 +106,54 @@ export default function NewsView() {
   }
 
   return (
-    <div style={{ margin: '0 auto', padding: '24px 28px', maxWidth: 'none' }}>
+    <div style={{ margin: '0 auto', padding: '6px 10px', maxWidth: 'none' }}>
       {/* === Filter bar: score slider + source === */}
-      <div className="flex items-center gap-3 pb-4 mb-3" style={{ borderBottom: '1px solid #e8e8e8' }}>
-        <div className="flex items-center gap-2 flex-1">
-          <span className="text-[10px] tabular-nums" style={{ color: scoreThreshold > 0 ? '#dc2626' : '#bbb' }}>
+      <div className="flex items-center gap-1.5 pb-1.5 mb-1.5" style={{ borderBottom: '1px solid #e8e8e8' }}>
+        <div className="flex items-center gap-1 flex-1">
+          <span className="text-[8px] tabular-nums w-3 text-right" style={{ color: scoreThreshold > 0 ? '#dc2626' : '#bbb' }}>
             {scoreThreshold > 0 ? `-${scoreThreshold.toFixed(1)}` : '-1'}
           </span>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.1"
-            value={scoreThreshold}
-            onChange={e => setScoreThreshold(parseFloat(e.target.value))}
-            className="flex-1 cursor-pointer"
-            style={{ accentColor: '#111', height: '4px' }}
-          />
-          <span className="text-[10px] tabular-nums" style={{ color: scoreThreshold > 0 ? '#059669' : '#bbb' }}>
+          <div className="relative flex-1 h-2 flex items-center">
+            <div className="absolute left-0 right-0 h-[2px] rounded-full" style={{ background: '#e8e8e8' }} />
+            <div className="absolute h-[2px] rounded-full transition-all" style={{
+              left: '50%',
+              width: scoreThreshold > 0 ? `${scoreThreshold * 50}%` : '0%',
+              background: scoreThreshold > 0 ? '#059669' : 'transparent',
+            }} />
+            <div className="absolute h-[2px] rounded-full transition-all" style={{
+              right: '50%',
+              width: scoreThreshold > 0 ? `${scoreThreshold * 50}%` : '0%',
+              background: scoreThreshold > 0 ? '#dc2626' : 'transparent',
+            }} />
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.1"
+              value={scoreThreshold}
+              onChange={e => setScoreThreshold(parseFloat(e.target.value))}
+              className="absolute inset-0 w-full opacity-0 cursor-pointer z-10"
+            />
+            {scoreThreshold === 0 && (
+              <div className="absolute left-1/2 -ml-[3px] w-[6px] h-[6px] rounded-full border z-[5]" 
+                style={{ background: '#fff', borderColor: '#bbb' }} />
+            )}
+            {scoreThreshold > 0 && (
+              <>
+                <div className="absolute w-[6px] h-[6px] rounded-full border z-[5] transition-all"
+                  style={{
+                    left: `calc(50% + ${scoreThreshold * 50}% - 3px)`,
+                    background: '#fff', borderColor: '#059669',
+                  }} />
+                <div className="absolute w-[6px] h-[6px] rounded-full border z-[5] transition-all"
+                  style={{
+                    right: `calc(50% + ${scoreThreshold * 50}% - 3px)`,
+                    background: '#fff', borderColor: '#dc2626',
+                  }} />
+              </>
+            )}
+          </div>
+          <span className="text-[8px] tabular-nums w-3" style={{ color: scoreThreshold > 0 ? '#059669' : '#bbb' }}>
             {scoreThreshold > 0 ? `+${scoreThreshold.toFixed(1)}` : '+1'}
           </span>
         </div>
@@ -131,18 +161,17 @@ export default function NewsView() {
         {scoreThreshold > 0 && (
           <button
             onClick={() => setScoreThreshold(0)}
-            className="text-[10px] px-2 py-0.5 rounded-full border-none cursor-pointer"
+            className="text-[8px] px-1 py-[1px] rounded border-none cursor-pointer"
             style={{ background: '#f0f0f0', color: '#999' }}
           >
             清除
           </button>
         )}
 
-        <div className="w-px h-4" style={{ background: '#e8e8e8' }} />
+        <div className="w-px h-2" style={{ background: '#e8e8e8' }} />
 
-        {/* Source filter */}
         <select
-          className="text-xs px-3 py-1.5 rounded-full outline-none cursor-pointer border-none shrink-0"
+          className="text-[9px] px-1.5 py-0.5 rounded outline-none cursor-pointer border-none shrink-0"
           style={{ background: '#f0f0f0', color: '#666' }}
           value={sourceFilter}
           onChange={e => setSourceFilter(e.target.value)}
@@ -163,15 +192,15 @@ export default function NewsView() {
           : dateKey
 
         return (
-          <div key={dateKey} className="mb-8">
+          <div key={dateKey} className="mb-3">
             {/* Date separator */}
-            <div className="flex items-center gap-3 mb-4">
-              <span className="text-xs font-medium" style={{ color: '#999' }}>{dateLabel}</span>
+            <div className="flex items-center gap-1.5 mb-1">
+              <span className="text-[9px] font-medium" style={{ color: '#999' }}>{dateLabel}</span>
               <div className="flex-1 h-px" style={{ background: '#e8e8e8' }} />
             </div>
 
             {/* News items */}
-            <div className="space-y-3">
+            <div className="space-y-1.5">
               {dayItems.map(item => {
                 const hasPositive = item.top_companies.some(c => c.score > 0)
                 const hasNegative = item.top_companies.some(c => c.score < 0)
@@ -180,35 +209,35 @@ export default function NewsView() {
                 const { timeLabel } = item.published_at ? formatTime(item.published_at) : { timeLabel: '' }
 
                 return (
-                  <div key={item.id} className="flex gap-4">
+                  <div key={item.id} className="flex gap-1.5">
                     {/* Time label */}
-                    <div className="w-12 shrink-0 pt-3 text-right">
-                      <span className="text-xs tabular-nums" style={{ color: '#999' }}>{timeLabel}</span>
+                    <div className="w-8 shrink-0 pt-1.5 text-right">
+                      <span className="text-[9px] tabular-nums" style={{ color: '#999' }}>{timeLabel}</span>
                     </div>
 
-                    {/* Vertical line connector */}
+                    {/* Vertical line */}
                     <div className="relative shrink-0">
-                      <div className="w-[3px] h-full absolute left-0 top-0 rounded-full" style={{ background: impactColor, opacity: 0.3 }} />
+                      <div className="w-[1.5px] h-full absolute left-0 top-0 rounded-full" style={{ background: impactColor, opacity: 0.3 }} />
                     </div>
 
                     {/* Card */}
                     <div className="flex-1 min-w-0">
-                      <Card style={{ padding: '14px 18px' }}>
-                        {/* Header: source + link */}
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: sourceDot }} />
-                          <span className="text-[11px]" style={{ color: sourceDot, fontWeight: 500 }}>
+                      <Card style={{ padding: '5px 8px' }}>
+                        {/* Header */}
+                        <div className="flex items-center gap-1 mb-0.5">
+                          <span className="inline-block w-1 h-1 rounded-full" style={{ background: sourceDot }} />
+                          <span className="text-[9px]" style={{ color: sourceDot, fontWeight: 500 }}>
                             {SOURCE_NAMES[item.source.code] || item.source.code}
                           </span>
                           {item.impact_count > 0 && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ background: '#f0f0f0', color: '#888' }}>
-                              波及 {item.impact_count} 家
+                            <span className="text-[8px] px-1 py-0 rounded" style={{ background: '#f0f0f0', color: '#888' }}>
+                              {item.impact_count}家
                             </span>
                           )}
                           <span className="flex-1" />
                           {item.url && item.url.startsWith('http') && (
                             <a href={item.url} target="_blank" rel="noopener noreferrer" className="no-underline" title="查看原文">
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#bbb" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="#bbb" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                                 <polyline points="15 3 21 3 21 9" />
                                 <line x1="10" y1="14" x2="21" y2="3" />
@@ -218,7 +247,7 @@ export default function NewsView() {
                         </div>
 
                         {/* Title */}
-                        <p className="text-sm leading-relaxed font-medium" style={{ color: '#1f2937', lineHeight: 1.5 }}>
+                        <p className="text-[11px] leading-snug font-medium" style={{ color: '#1f2937' }}>
                           {item.url && item.url.startsWith('http') ? (
                             <a href={item.url} target="_blank" rel="noopener noreferrer"
                               className="no-underline hover:opacity-60 transition-opacity" style={{ color: '#1f2937' }}>
@@ -227,35 +256,35 @@ export default function NewsView() {
                           ) : item.title}
                         </p>
 
-                        {/* Summary / excerpt */}
+                        {/* Summary */}
                         {item.summary && (
-                          <p className="text-xs mt-1.5 leading-relaxed" style={{ color: '#666', lineHeight: 1.6 }}>
-                            {item.summary.length > 200 ? item.summary.slice(0, 200) + '...' : item.summary}
+                          <p className="text-[9px] mt-0.5 leading-relaxed" style={{ color: '#666' }}>
+                            {item.summary.length > 120 ? item.summary.slice(0, 120) + '...' : item.summary}
                           </p>
                         )}
 
-                        {/* Tags row: news_type + scoring reason */}
-                        <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                        {/* Tags */}
+                        <div className="flex flex-wrap items-center gap-0.5 mt-1">
                           {item.news_type && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: '#f0f0f0', color: '#888' }}>
+                            <span className="text-[8px] px-1 py-0 rounded-full" style={{ background: '#f0f0f0', color: '#888' }}>
                               {NEWS_TYPE_LABELS[item.news_type] || item.news_type}
                             </span>
                           )}
                           {item.top_companies.length > 0 && (
-                            <span className="text-[10px]" style={{ color: '#bbb' }}>
-                              推荐理由：{item.top_companies[0].reason.length > 60 
-                                ? item.top_companies[0].reason.slice(0, 60) + '...' 
+                            <span className="text-[8px]" style={{ color: '#bbb' }}>
+                              {item.top_companies[0].reason.length > 35 
+                                ? item.top_companies[0].reason.slice(0, 35) + '...' 
                                 : item.top_companies[0].reason}
                             </span>
                           )}
                         </div>
 
-                        {/* Impacted companies */}
+                        {/* Companies */}
                         {item.top_companies.length > 0 && (
-                          <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          <div className="mt-1 flex flex-wrap gap-0.5">
                             {item.top_companies.slice(0, 6).map((c, i) => (
                               <Link key={i} to={`/company/${c.code}`} className="no-underline">
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] border transition-all hover:opacity-70"
+                                <span className="inline-flex items-center gap-px px-1 py-0 rounded text-[9px] border transition-all hover:opacity-70"
                                   style={{
                                     background: c.score > 0 ? 'rgba(5,150,105,0.06)' : 'rgba(220,38,38,0.06)',
                                     borderColor: c.score > 0 ? 'rgba(5,150,105,0.15)' : 'rgba(220,38,38,0.15)',
@@ -267,7 +296,7 @@ export default function NewsView() {
                               </Link>
                             ))}
                             {item.impact_count > 6 && (
-                              <span className="text-[11px] py-0.5" style={{ color: '#bbb' }}>+{item.impact_count - 6}</span>
+                              <span className="text-[9px]" style={{ color: '#bbb' }}>+{item.impact_count - 6}</span>
                             )}
                           </div>
                         )}
