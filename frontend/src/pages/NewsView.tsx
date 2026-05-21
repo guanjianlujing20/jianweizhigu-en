@@ -110,7 +110,7 @@ export default function NewsView() {
 
                 <p className="text-sm leading-relaxed" style={{ color: '#1f2937', fontFeatureSettings: '"cv01","ss03"' }}>
                   {item.url && item.url.startsWith('http') ? (
-                    <a href={item.url} target="_blank" rel="noopener noreferrer" className="no-underline hover:underline" style={{ color: '#1f2937' }}>
+                    <a href={item.url} target="_blank" rel="noopener noreferrer" className="no-underline hover:opacity-60 transition-opacity" style={{ color: '#1f2937' }}>
                       {item.title}
                     </a>
                   ) : item.title}
