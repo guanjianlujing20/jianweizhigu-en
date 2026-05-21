@@ -8,8 +8,10 @@
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Optional
+
+CST = timezone(timedelta(hours=8), name="CST")  # Asia/Shanghai
 import akshare as ak
 import pandas as pd
 
@@ -23,13 +25,13 @@ def _parse_pub_time(date_str: str, time_str: str = "") -> Optional[datetime]:
     full = f"{date_str} {time_str}".strip()
     for fmt in ["%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y%m%d", "%Y-%m-%d"]:
         try:
-            return datetime.strptime(full, fmt).replace(tzinfo=timezone.utc)
+            return datetime.strptime(full, fmt).replace(tzinfo=CST).astimezone(timezone.utc)
         except (ValueError, TypeError):
             continue
     # 如果只有时间（如 10:11:33），用今天日期
     if time_str and not date_str:
         try:
-            return datetime.strptime(f"{datetime.now().strftime('%Y-%m-%d')} {time_str}", "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+            return datetime.strptime(f"{datetime.now().strftime('%Y-%m-%d')} {time_str}", "%Y-%m-%d %H:%M:%S").replace(tzinfo=CST).astimezone(timezone.utc)
         except ValueError:
             pass
     return None
