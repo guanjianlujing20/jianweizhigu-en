@@ -1,39 +1,33 @@
-"""数据库连接和会话管理"""
+"""数据库连接 - 同步连接（生产环境用）"""
 
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker, DeclarativeBase
+from sqlalchemy.pool import NullPool
 from config import settings
 
-
-engine = create_async_engine(
-    settings.database_url,
-    pool_size=10,
-    max_overflow=20,
+# 同步引擎（生产使用）
+sync_engine = create_engine(
+    settings.database_url_sync,
     pool_pre_ping=True,
-    echo=False,
+    pool_size=5,
+    max_overflow=10,
 )
 
-async_session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+SyncSession = sessionmaker(bind=sync_engine)
 
 
 class Base(DeclarativeBase):
     pass
 
 
-async def get_db() -> AsyncSession:
-    """FastAPI 依赖注入：获取数据库会话"""
-    async with async_session_factory() as session:
-        try:
-            yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
-        finally:
-            await session.close()
-
-
-async def init_db():
-    """创建所有表（用于首次建表或测试环境）"""
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+def get_db():
+    """同步数据库会话（FastAPI 依赖注入用）"""
+    db = SyncSession()
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
