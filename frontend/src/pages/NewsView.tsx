@@ -69,7 +69,6 @@ export default function NewsView() {
   const [items, setItems] = useState<NewsItem[]>([])
   const [loading, setLoading] = useState(true)
   const [sourceFilter, setSourceFilter] = useState('')
-  const [scoreThreshold, setScoreThreshold] = useState(0)
 
   useEffect(() => {
     setLoading(true)
@@ -84,11 +83,7 @@ export default function NewsView() {
       ? new Date(item.published_at).toDateString()
       : 'unknown'
     if (!acc[key]) acc[key] = []
-    // Apply score threshold filter
-    const passesScore = scoreThreshold === 0 || item.top_companies.some(c => Math.abs(c.score) >= scoreThreshold)
-    if (passesScore) {
-      acc[key].push(item)
-    }
+    acc[key].push(item)
     return acc
   }, {})
 
@@ -107,42 +102,10 @@ export default function NewsView() {
 
   return (
     <div style={{ margin: '0 auto', padding: '24px 28px', maxWidth: 'none' }}>
-      {/* === Filter bar: score slider + source === */}
-      <div className="flex items-center gap-3 pb-4 mb-3" style={{ borderBottom: '1px solid #e8e8e8' }}>
-        <div className="flex items-center gap-2 flex-1">
-          <span className="text-[10px] tabular-nums" style={{ color: scoreThreshold > 0 ? '#dc2626' : '#bbb' }}>
-            {scoreThreshold > 0 ? `-${scoreThreshold.toFixed(1)}` : '-1'}
-          </span>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.1"
-            value={scoreThreshold}
-            onChange={e => setScoreThreshold(parseFloat(e.target.value))}
-            className="flex-1 cursor-pointer"
-            style={{ accentColor: '#111', height: '4px', minHeight: '20px', margin: 0 }}
-          />
-          <span className="text-[10px] tabular-nums" style={{ color: scoreThreshold > 0 ? '#059669' : '#bbb' }}>
-            {scoreThreshold > 0 ? `+${scoreThreshold.toFixed(1)}` : '+1'}
-          </span>
-        </div>
-
-        {scoreThreshold > 0 && (
-          <button
-            onClick={() => setScoreThreshold(0)}
-            className="text-[10px] px-2 py-0.5 rounded-full border-none cursor-pointer"
-            style={{ background: '#f0f0f0', color: '#999' }}
-          >
-            清除
-          </button>
-        )}
-
-        <div className="w-px h-4" style={{ background: '#e8e8e8' }} />
-
-        {/* Source filter */}
+      {/* === Source filter === */}
+      <div className="flex items-center pb-4 mb-3" style={{ borderBottom: '1px solid #e8e8e8' }}>
         <select
-          className="text-xs px-3 py-1.5 rounded-full outline-none cursor-pointer border-none shrink-0"
+          className="text-xs px-3 py-1.5 rounded-full outline-none cursor-pointer border-none"
           style={{ background: '#f0f0f0', color: '#666' }}
           value={sourceFilter}
           onChange={e => setSourceFilter(e.target.value)}
