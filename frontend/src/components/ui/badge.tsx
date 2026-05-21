@@ -7,10 +7,10 @@ const Badge = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEleme
       ref={ref}
       className={cn(
         "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-[510] border transition-colors",
-        variant === "default" && "bg-[rgba(255,255,255,0.05)] text-[#d0d6e0] border-[rgba(255,255,255,0.08)]",
-        variant === "positive" && "bg-[rgba(16,185,129,0.1)] text-[#10b981] border-[rgba(16,185,129,0.2)]",
-        variant === "negative" && "bg-[rgba(255,23,68,0.1)] text-[#ff1744] border-[rgba(255,23,68,0.2)]",
-        variant === "outline" && "bg-transparent text-[#d0d6e0] border-[#23252a]",
+    variant === "default" && "bg-[#f3f4f6] text-[#6b7280] border-[#e5e7eb]",
+    variant === "positive" && "bg-[rgba(5,150,105,0.06)] text-[#059669] border-[rgba(5,150,105,0.15)]",
+    variant === "negative" && "bg-[rgba(220,38,38,0.06)] text-[#dc2626] border-[rgba(220,38,38,0.15)]",
+    variant === "outline" && "bg-transparent text-[#6b7280] border-[#d1d5db]",
         className
       )}
       {...props}
