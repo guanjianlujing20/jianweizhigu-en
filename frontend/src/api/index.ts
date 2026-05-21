@@ -23,7 +23,7 @@ export interface CompanyBrief {
 export interface CompanyDetail {
   company: CompanyBrief & { intro?: string; website?: string; list_date?: string }
   dashboard: { total_news: number; total_score: number; positive_news: number; negative_news: number }
-  related_news: Array<{ title: string; score: number; reason: string; is_direct: boolean; published_at: string | null }>
+  related_news: Array<{ title: string; score: number; reason: string; is_direct: boolean; published_at: string | null; url: string | null }>
 }
 
 export interface DailySummary {

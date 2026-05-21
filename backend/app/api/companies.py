@@ -67,7 +67,7 @@ def get_company_detail(
         text("""
             SELECT s.score, s.raw_score, s.reason, s.is_direct, s.decay_rate,
                    s.confidence, s.decay_type, s.created_at,
-                   n.id, n.title, n.source_code, n.source_rank, n.published_at
+                   n.id, n.title, n.source_code, n.source_rank, n.published_at, n.url
             FROM scores s JOIN news n ON n.id = s.news_id
             WHERE s.company_id = (SELECT id FROM companies WHERE code = :code)
               AND n.published_at >= NOW() - INTERVAL ':days days'
@@ -97,6 +97,7 @@ def get_company_detail(
                 "decay_rate": round(s[4], 3), "reason": s[2],
                 "is_direct": s[3], "confidence": round(s[5], 2),
                 "published_at": str(s[12]) if s[12] else None,
+                "url": s[13],
             } for s in scores
         ],
     }

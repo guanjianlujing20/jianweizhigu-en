@@ -101,7 +101,13 @@ export default function Company() {
                 <span className="flex-1" />
                 <span className="text-[10px]" style={{ color: n.is_direct ? '#d97706' : '#9ca3af' }}>{n.is_direct ? '直接' : '波及'}</span>
               </div>
-              <p className="text-[13px] leading-relaxed" style={{ color: '#374151' }}>{n.title}</p>
+              <p className="text-[13px] leading-relaxed" style={{ color: '#374151' }}>
+                {n.url && n.url.startsWith('http') ? (
+                  <a href={n.url} target="_blank" rel="noopener noreferrer" className="no-underline hover:opacity-60 transition-opacity" style={{ color: '#374151' }}>
+                    {n.title}
+                  </a>
+                ) : n.title}
+              </p>
               <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: '#6b7280' }}>{n.reason}</p>
               <div className="flex items-center gap-2 mt-2">
                 <span className="text-[10px]" style={{ color: '#9ca3af' }}>力度</span>
