@@ -13,7 +13,7 @@ export default function Layout() {
   return (
     <div className="min-h-screen flex" style={{ background: '#f5f5f5' }}>
       {/* Left Sidebar */}
-      <aside className="hidden md:flex flex-col w-56 shrink-0 h-screen sticky top-0" 
+      <aside className="hidden md:flex flex-col w-[180px] shrink-0 h-screen sticky top-0" 
         style={{ background: '#ffffff', borderRight: '1px solid #e8e8e8' }}>
         
         {/* Logo */}

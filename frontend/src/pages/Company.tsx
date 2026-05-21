@@ -46,7 +46,7 @@ export default function Company() {
   })
 
   return (
-    <div className="max-w-[960px] mx-auto px-6 md:px-8 py-5">
+    <div className="max-w-[1200px] mx-auto px-6 md:px-8 py-5">
       <Link to="/market" className="inline-block text-xs mb-4 no-underline hover:opacity-80" style={{ color: '#5e6ad2' }}>
         &larr; 返回市场
       </Link>
