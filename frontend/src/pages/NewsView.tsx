@@ -21,6 +21,17 @@ const SOURCE_COLORS: Record<string, string> = {
   cninfo: '#9b59b6',
 }
 
+const NEWS_TYPE_LABELS: Record<string, string> = {
+  policy: '政策',
+  earnings: '财报',
+  supply: '产业',
+  lawsuit: '诉讼',
+  announcement: '公告',
+  industry: '行业',
+  hr: '人事',
+  rumor: '传闻',
+}
+
 const NEWS_TYPES = [
   { key: '', label: '全部' },
   { key: 'policy', label: '政策' },
@@ -198,6 +209,29 @@ export default function NewsView() {
                             </a>
                           ) : item.title}
                         </p>
+
+                        {/* Summary / excerpt */}
+                        {item.summary && (
+                          <p className="text-xs mt-1.5 leading-relaxed" style={{ color: '#666', lineHeight: 1.6 }}>
+                            {item.summary.length > 200 ? item.summary.slice(0, 200) + '...' : item.summary}
+                          </p>
+                        )}
+
+                        {/* Tags row: news_type + scoring reason */}
+                        <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                          {item.news_type && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: '#f0f0f0', color: '#888' }}>
+                              {NEWS_TYPE_LABELS[item.news_type] || item.news_type}
+                            </span>
+                          )}
+                          {item.top_companies.length > 0 && (
+                            <span className="text-[10px]" style={{ color: '#bbb' }}>
+                              推荐理由：{item.top_companies[0].reason.length > 60 
+                                ? item.top_companies[0].reason.slice(0, 60) + '...' 
+                                : item.top_companies[0].reason}
+                            </span>
+                          )}
+                        </div>
 
                         {/* Impacted companies */}
                         {item.top_companies.length > 0 && (
