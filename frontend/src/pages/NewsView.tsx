@@ -103,7 +103,7 @@ export default function NewsView() {
   return (
     <div style={{ margin: '0 auto', padding: '24px 28px', maxWidth: 'none' }}>
       {/* === Source filter === */}
-      <div className="flex items-center pb-4 mb-3" style={{ borderBottom: '1px solid #e8e8e8' }}>
+      <div className="flex items-center pb-3 mb-2">
         <select
           className="text-xs px-3 py-1.5 rounded-full outline-none cursor-pointer border-none"
           style={{ background: '#f0f0f0', color: '#666' }}
