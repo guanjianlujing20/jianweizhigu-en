@@ -1,21 +1,18 @@
 import { create } from 'zustand'
 
 interface AppState {
-  loading: boolean
-  setLoading: (v: boolean) => void
-  following: string[]
-  toggleFollow: (code: string) => void
+  /** 视角: 'bomb' = 新闻维度, 'stock' = 股票维度 */
+  viewMode: 'bomb' | 'stock'
+  setViewMode: (v: 'bomb' | 'stock') => void
+
+  /** 当前关注的股票代码（股票视角时使用） */
+  focusStock: string | null
+  setFocusStock: (code: string | null) => void
 }
 
-export const useStore = create<AppState>((set, get) => ({
-  loading: false,
-  setLoading: (v) => set({ loading: v }),
-  following: JSON.parse(localStorage.getItem('followed') || '[]'),
-  toggleFollow: (code) => {
-    const next = get().following.includes(code)
-      ? get().following.filter(c => c !== code)
-      : [...get().following, code]
-    localStorage.setItem('followed', JSON.stringify(next))
-    set({ following: next })
-  },
+export const useStore = create<AppState>((set) => ({
+  viewMode: 'bomb',
+  setViewMode: (v) => set({ viewMode: v }),
+  focusStock: null,
+  setFocusStock: (code) => set({ focusStock: code }),
 }))
