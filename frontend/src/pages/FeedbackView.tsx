@@ -24,7 +24,7 @@ export default function FeedbackView() {
   }
 
   return (
-    <div className="max-w-[1200px] mx-auto px-6 md:px-8 py-5">
+    <div className="max-w-none mx-auto px-6 md:px-8 py-5">
       <h2 className="text-lg font-[510] mb-1" style={{ color: '#111' }}>反馈</h2>
       <p className="text-xs mb-6" style={{ color: '#9ca3af' }}>意见与建议</p>
 

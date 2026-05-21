@@ -94,7 +94,7 @@ export default function NewsView() {
   }
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 28px' }}>
+    <div style={{ margin: '0 auto', padding: '24px 28px', maxWidth: 'none' }}>
       {/* === Category filter pills === */}
       <div className="flex items-center gap-1.5 flex-wrap pb-4 mb-3" style={{ borderBottom: '1px solid #e8e8e8' }}>
         {NEWS_TYPES.map(t => (
