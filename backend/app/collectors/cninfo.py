@@ -24,8 +24,9 @@ PLATES = [
     {"plate": "bj", "column": "bj_latest", "name": "北交所"},
 ]
 
-PAGE_SIZE = 50
-MAX_PAGES = 3  # 每个板块翻3页
+PAGE_SIZE = 30      # 单页条数（改小避免超时）
+MAX_PAGES = 3       # 每个板块翻3页
+MAX_RETRIES = 2     # 每页最多重试2次
 
 COMMON_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -60,7 +61,7 @@ class CninfoCollector(BaseCollector):
                 logger.info(f"  开始采集【{plate_name}】")
 
                 for page in range(1, MAX_PAGES + 1):
-                    payload = {
+                    payload_data = {
                         "stock": "",
                         "pageNum": page,
                         "pageSize": PAGE_SIZE,
@@ -77,28 +78,40 @@ class CninfoCollector(BaseCollector):
                         "seDate": "",
                     }
 
-                    try:
-                        resp = await client.post(
-                            API_URL,
-                            data=payload,
-                            headers=COMMON_HEADERS,
-                        )
-                        resp.raise_for_status()
-                        data = resp.json()
-                    except Exception as e:
-                        logger.error(f"  Cninfo【{plate_name}】第{page}页失败: {e}")
-                        break
-
-                    classified = data.get("classifiedAnnouncements") or []
-                    # classified 是 [[ann1, ann2, ...], ...] 嵌套结构
+                    # 带重试的请求
                     raw_items = []
-                    for group in classified:
-                        if isinstance(group, list):
-                            raw_items.extend(group)
+                    for attempt in range(MAX_RETRIES + 1):
+                        try:
+                            resp = await client.post(
+                                API_URL,
+                                data=payload_data,
+                                headers=COMMON_HEADERS,
+                            )
+                            resp.raise_for_status()
+                            raw_json = resp.text.strip()
+                            if not raw_json:
+                                raise ValueError("空响应")
+
+                            data = resp.json()
+                        except Exception as e:
+                            if attempt < MAX_RETRIES:
+                                logger.warning(f"  【{plate_name}】第{page}页重试{attempt+1}: {e}")
+                                continue
+                            else:
+                                logger.warning(f"  【{plate_name}】第{page}页失败(已重试): {e}")
+                                break
+
+                        # 解析 classifiedAnnouncements
+                        classified = data.get("classifiedAnnouncements") or []
+                        raw_items = []
+                        for group in classified:
+                            if isinstance(group, list):
+                                raw_items.extend(group)
+                        break  # 成功，跳出重试循环
 
                     if not raw_items:
                         logger.info(f"    【{plate_name}】第{page}页无数据")
-                        break
+                        continue
 
                     for raw in raw_items:
                         item = self._parse_item(raw, plate_cfg["plate"])
@@ -107,7 +120,7 @@ class CninfoCollector(BaseCollector):
 
                     logger.info(f"    【{plate_name}】第{page}页: {len(raw_items)}条")
 
-        logger.info(f"  Cninfo总计: {len(all_items)}条（去重后）")
+        logger.info(f"  Cninfo总计: {len(all_items)}条")
         return all_items
 
     def _parse_item(self, raw: dict, plate: str) -> Optional[dict]:
@@ -125,7 +138,6 @@ class CninfoCollector(BaseCollector):
 
         # 公告类型
         ann_type = raw.get("announcementType") or ""
-        page_column = raw.get("pageColumn") or ""
 
         # 公告时间（毫秒时间戳）
         pub_time = None
