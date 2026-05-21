@@ -22,7 +22,7 @@ export default function MarketView() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 md:px-6 py-4 md:py-6">
+    <div className="max-w-[960px] mx-auto px-6 md:px-8 py-5">
       <h2 className="text-lg font-[510] mb-1" style={{ color: '#111' }}>市场</h2>
       <p className="text-xs mb-4" style={{ color: '#9ca3af' }}>A 股上市公司列表，点击查看详细影响分析</p>
 

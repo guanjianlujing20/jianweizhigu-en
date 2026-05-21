@@ -2,7 +2,7 @@ import { Card } from '@/components/ui/card'
 
 export default function AboutView() {
   return (
-    <div className="max-w-3xl mx-auto px-4 md:px-6 py-4 md:py-6">
+    <div className="max-w-[960px] mx-auto px-6 md:px-8 py-5">
       <h2 className="text-lg font-[510] mb-1" style={{ color: '#111' }}>关于</h2>
       <p className="text-xs mb-6" style={{ color: '#9ca3af' }}>见微知股 — 新闻冲击波量化系统</p>
 
