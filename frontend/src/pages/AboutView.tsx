@@ -30,13 +30,6 @@ export default function AboutView() {
           ))}
         </div>
       </Card>
-
-      <Card>
-        <p className="text-sm font-[510] mb-2" style={{ color: '#111' }}>技术栈</p>
-        <p className="text-xs leading-relaxed" style={{ color: '#9ca3af' }}>
-          FastAPI + PostgreSQL + Redis / DeepSeek AI / Vite + React + Tailwind CSS
-        </p>
-      </Card>
     </div>
   )
 }

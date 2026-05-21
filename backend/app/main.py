@@ -57,9 +57,13 @@ app.add_middleware(
 from app.api.timeline import router as timeline_router
 from app.api.companies import router as companies_router
 from app.api.search import router as search_router
+from app.api.feedback import router as feedback_router
+from app.api.daily import router as daily_router
 app.include_router(timeline_router)
 app.include_router(companies_router)
 app.include_router(search_router)
+app.include_router(feedback_router)
+app.include_router(daily_router)
 
 # 后端API路由
 @app.get("/api/v1/health")

@@ -3,13 +3,29 @@ import { Link } from 'react-router-dom'
 import { api, NewsItem } from '@/api'
 import { Card } from '@/components/ui/card'
 
+const SOURCE_NAMES: Record<string, string> = {
+  cls_telegraph: '财联社电报',
+  wallstreetcn_live: '华尔街见闻',
+  eastmoney_global: '东方财富',
+  szse_announcement: '深交所公告',
+  news_cctv: '央视新闻',
+  wallstreetcn_article: '华尔街见闻',
+  sse_announcement: '上交所公告',
+}
+
 export default function NewsView() {
   const [items, setItems] = useState<NewsItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [sourceFilter, setSourceFilter] = useState('')
 
   useEffect(() => {
-    api.getTimeline({ limit: 50 }).then(d => setItems(d.items)).finally(() => setLoading(false))
-  }, [])
+    api.getTimeline({ limit: 50, source: sourceFilter || undefined })
+      .then(d => setItems(d.items))
+      .finally(() => setLoading(false))
+  }, [sourceFilter])
+
+  const allSources = [...new Set(items.map(i => i.source.code))]
+  const sourceOptions = allSources.map(code => ({ code, name: SOURCE_NAMES[code] || code }))
 
   if (loading) {
     return (
@@ -21,31 +37,21 @@ export default function NewsView() {
     )
   }
 
-  const positiveCount = items.filter(i => i.top_companies.some(c => c.score > 0)).length
-  const negativeCount = items.filter(i => i.top_companies.some(c => c.score < 0)).length
-
   return (
     <div className="max-w-3xl mx-auto px-4 md:px-6 py-4 md:py-6">
-      {/* Stats bar */}
-      <div className="flex items-center gap-6 pb-4 mb-4" style={{ borderBottom: '1px solid #f0f0f0' }}>
-        <div>
-          <p className="text-2xl font-[510]" style={{ color: '#111' }}>{items.length}</p>
-          <p className="text-xs" style={{ color: '#9ca3af' }}>今日新闻</p>
-        </div>
-        <div className="text-right">
-          <p className="text-lg font-[510]" style={{ color: '#059669' }}>{positiveCount}</p>
-          <p className="text-xs" style={{ color: '#9ca3af' }}>正面影响</p>
-        </div>
-        <div className="text-right">
-          <p className="text-lg font-[510]" style={{ color: '#dc2626' }}>{negativeCount}</p>
-          <p className="text-xs" style={{ color: '#9ca3af' }}>负面影响</p>
-        </div>
-        <div className="flex-1" />
-        <select className="text-xs px-2 py-1.5 rounded-md outline-none cursor-pointer" style={{ background: '#f9fafb', color: '#6b7280', border: '1px solid #e5e7eb' }}>
-          <option>全部信源</option>
-          <option>S 级</option>
-          <option>A 级</option>
-          <option>B 级</option>
+      {/* Filter bar */}
+      <div className="flex items-center gap-2 pb-4 mb-4" style={{ borderBottom: '1px solid #f0f0f0' }}>
+        <span className="text-xs" style={{ color: '#9ca3af' }}>筛选信源</span>
+        <select
+          className="text-xs px-3 py-1.5 rounded-md outline-none cursor-pointer flex-1 max-w-[200px]"
+          style={{ background: '#f9fafb', color: '#374151', border: '1px solid #e5e7eb' }}
+          value={sourceFilter}
+          onChange={e => setSourceFilter(e.target.value)}
+        >
+          <option value="">全部信源</option>
+          {sourceOptions.map(s => (
+            <option key={s.code} value={s.code}>{s.name}</option>
+          ))}
         </select>
       </div>
 
@@ -63,21 +69,14 @@ export default function NewsView() {
             <div key={item.id} className="relative pl-8 pb-4">
               <div className="absolute left-0 top-1.5 w-[15px] h-[15px] rounded-full z-10" style={{ background: dotBg, border: `2px solid ${dotColor}` }} />
 
-              <Card style={{ 
-                borderLeft: `3px solid ${hasNegative ? '#dc2626' : hasPositive ? '#059669' : '#e5e7eb'}`,
-              }}>
+              <Card style={{ borderLeft: `3px solid ${hasNegative ? '#dc2626' : hasPositive ? '#059669' : '#e5e7eb'}` }}>
                 <div className="flex items-center gap-2 text-xs mb-2">
                   {item.impact_count > 0 && (
                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ background: 'rgba(217,119,6,0.08)', color: '#d97706' }}>
                       波及 {item.impact_count} 家
                     </span>
                   )}
-                  <span className={`font-bold text-xs ${
-                    item.source.rank === 'S' ? 'text-yellow-600' :
-                    item.source.rank === 'A' ? 'text-emerald-600' :
-                    item.source.rank === 'B' ? 'text-[#5e6ad2]' : 'text-[#9ca3af]'
-                  }`}>{item.source.rank}</span>
-                  <span style={{ color: '#9ca3af' }}>{item.source.code}</span>
+                  <span className="text-xs" style={{ color: '#9ca3af' }}>{SOURCE_NAMES[item.source.code] || item.source.code}</span>
                   <span className="flex-1" />
                   {item.published_at && (
                     <span style={{ color: '#9ca3af' }}>

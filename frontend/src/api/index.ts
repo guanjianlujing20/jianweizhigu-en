@@ -26,13 +26,28 @@ export interface CompanyDetail {
   related_news: Array<{ title: string; score: number; reason: string; is_direct: boolean; published_at: string | null }>
 }
 
+export interface DailySummary {
+  date: string; total_news: number; total_scores: number; total_companies: number
+  positive: number; negative: number; avg_score: number; sentiment_label: string
+  top_news: Array<{ id: number; title: string; source_code: string; source_rank: string; published_at: string | null; impact_count: number; total_power: number }>
+  top_companies: Array<{ code: string; short_name: string; industry: string; hit_count: number; total_impact: number; positive: number; negative: number }>
+}
+
 class ApiClient {
   private async get<T>(path: string, params?: Record<string, any>): Promise<T> {
     const query = params ? '?' + new URLSearchParams(
-      Object.entries(params).filter(([_, v]) => v !== undefined && v !== '')
-        .map(([k, v]) => [k, String(v)])
+      Object.entries(params).filter(([_, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])
     ).toString() : ''
     const res = await fetch(`${API_BASE}${path}${query}`)
+    if (!res.ok) throw new Error(`API ${res.status}`)
+    return res.json()
+  }
+
+  private async post<T>(path: string, body: any): Promise<T> {
+    const res = await fetch(`${API_BASE}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
     if (!res.ok) throw new Error(`API ${res.status}`)
     return res.json()
   }
@@ -48,6 +63,12 @@ class ApiClient {
   }
   search(q: string) {
     return this.get<{ companies: CompanyBrief[]; news: NewsItem[] }>('/search', { q })
+  }
+  submitFeedback(content: string, contact?: string) {
+    return this.post<{ status: string; message: string }>('/feedback', { content, contact: contact || '' })
+  }
+  getDaily() {
+    return this.get<DailySummary>('/daily')
   }
 }
 
