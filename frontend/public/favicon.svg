@@ -1,4 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#5e6ad2"/>
-  <text x="16" y="23" text-anchor="middle" fill="white" font-size="20" font-weight="bold" font-family="system-ui">J</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64">
+      <stop offset="0%" stop-color="#5e6ad2"/>
+      <stop offset="100%" stop-color="#4a55b8"/>
+    </linearGradient>
+    <linearGradient id="up" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#16a34a"/>
+    </linearGradient>
+    <linearGradient id="down" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 底座圆形 -->
+  <rect x="0" y="0" width="64" height="64" rx="14" fill="url(#bg)"/>
+
+  <!-- 雷达弧线 - 探测信号 -->
+  <path d="M10,32 A22,22 0 0,1 54,32" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.2"/>
+  <path d="M14,32 A18,18 0 0,1 50,32" fill="none" stroke="#ffffff" stroke-width="1" stroke-opacity="0.15"/>
+  <path d="M18,32 A14,14 0 0,1 46,32" fill="none" stroke="#ffffff" stroke-width="0.8" stroke-opacity="0.1"/>
+
+  <!-- 扫描线 -->
+  <line x1="32" y1="10" x2="32" y2="14" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.25" stroke-linecap="round"/>
+  <line x1="32" y1="50" x2="32" y2="54" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.25" stroke-linecap="round"/>
+
+  <!-- K线 - 阴线（下跌） -->
+  <rect x="20" y="30" width="5" height="14" rx="1" fill="url(#down)"/>
+  <line x1="22.5" y1="25" x2="22.5" y2="30" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="22.5" y1="44" x2="22.5" y2="47" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- K线 - 阳线（上涨） -->
+  <rect x="39" y="18" width="5" height="16" rx="1" fill="url(#up)"/>
+  <line x1="41.5" y1="13" x2="41.5" y2="18" stroke="#22c55e" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="41.5" y1="34" x2="41.5" y2="38" stroke="#22c55e" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- 连接线 - 冲击传导 -->
+  <path d="M25,38 Q32,34 39,30" fill="none" stroke="#ffffff" stroke-width="0.8" stroke-opacity="0.3" stroke-dasharray="2,2"/>
+
+  <!-- 微光探测点 -->
+  <circle cx="32" cy="42" r="2" fill="#ffffff" stroke-opacity="0.4"/>
+  <circle cx="32" cy="42" r="5" fill="none" stroke="#ffffff" stroke-width="0.5" stroke-opacity="0.15"/>
 </svg>
