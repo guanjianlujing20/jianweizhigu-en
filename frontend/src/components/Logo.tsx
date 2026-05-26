@@ -2,7 +2,7 @@ import iconUrl from '/favicon-mountain.svg'
 
 interface LogoProps {
   className?: string
-  size?: 'sm' | 'base'
+  size?: 'sm' | 'base' | 'lg'
   showSubtitle?: boolean
 }
 
