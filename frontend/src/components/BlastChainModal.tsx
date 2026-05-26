@@ -231,20 +231,21 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
       tabIndex={0}
     >
       <div style={{
-        position: 'relative', width: 760, height: 600,
+        position: 'relative', width: '90vw', maxWidth: 780,
+        height: '90vh', maxHeight: 620,
         background: '#fff', borderRadius: 16, overflow: 'hidden',
       }}>
         {/* info bar */}
         <div style={{
           position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)',
-          zIndex: 30, background: '#fff', padding: '6px 18px', borderRadius: 20,
+          zIndex: 30, background: '#fff', padding: '6px 14px', borderRadius: 20,
           border: '1px solid #eee', fontSize: 13, color: '#888', whiteSpace: 'nowrap',
-          display: 'flex', gap: 12, alignItems: 'center',
+          display: 'flex', gap: 8, alignItems: 'center', maxWidth: '85%',
         }}>
           <span style={{ background: '#f0f0f0', padding: '2px 8px', borderRadius: 10, fontSize: 11 }}>
             💥 新闻
           </span>
-          <span style={{ maxWidth: 400, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 350 }}>
             {title}
           </span>
           <span style={{ color: '#ddd' }}>|</span>
