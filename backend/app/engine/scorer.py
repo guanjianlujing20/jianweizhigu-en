@@ -31,7 +31,7 @@ FEW_SHOT_EXAMPLES = [
         "role": "assistant",
         "content": (
             '{\n'
-            '  "news_type": "supply",\n'
+            '  "news_type": "announcement",\n'
             '  "sentiment": "negative",\n'
             '  "summary": "特斯拉通知宁德时代将减少电池采购量",\n'
             '  "impacts": [\n'
@@ -90,7 +90,7 @@ class ScoringEngine:
     async def _parse_news(self, title: str, content: str) -> dict:
         """阶段1: 解析新闻"""
         if not self.client:
-            return {"entities": [], "news_type": "industry", "sentiment": "neutral", "summary": title}
+            return {"entities": [], "news_type": "announcement", "sentiment": "neutral", "summary": title}
 
         text_input = f"标题：{title}\n正文：{(content or title)[:2000]}"
 
@@ -98,7 +98,7 @@ class ScoringEngine:
             {"role": "system", "content": (
                 "你是一个A股市场分析专家。分析以下新闻，输出JSON格式：\n"
                 "{\n"
-                '  "news_type": "policy|earnings|geopolitics|lawsuit|industry|hr",\n'
+                '  "news_type": "policy|earnings|geopolitics|lawsuit|announcement|hr",\n'
                 '  "sentiment": "positive|negative|neutral",\n'
                 '  "summary": "一句话总结(20字以内)",\n'
                 '  "market_insight": "市场影响分析(50字以内)。说明：谁受益/受损、是否有A股公司直接参与。如果没有A股公司直接参与，明确说明；如果有港股/美股等其他市场关联方也可提及。如果只是泛行业消息，从行业角度分析影响。"\n'
@@ -117,14 +117,14 @@ class ScoringEngine:
             )
             data = json.loads(resp.choices[0].message.content)
             return {
-                "news_type": data.get("news_type", "industry"),
+                "news_type": data.get("news_type", "announcement"),
                 "sentiment": data.get("sentiment", "neutral"),
                 "summary": data.get("summary", title[:20]),
                 "market_insight": data.get("market_insight", ""),
             }
         except Exception as e:
             logger.warning(f"新闻解析失败: {e}")
-            return {"news_type": "industry", "sentiment": "neutral", "summary": title[:20], "market_insight": ""}
+            return {"news_type": "announcement", "sentiment": "neutral", "summary": title[:20], "market_insight": ""}
 
     async def _score_companies(
         self,
@@ -283,7 +283,7 @@ class ScoringEngine:
         # 标记新闻已评分（保存 market_insight）
         await db.execute(
             text("UPDATE news SET is_scored = TRUE, news_type = :ntype, market_insight = :mi WHERE id = :nid"),
-            {"ntype": "industry", "nid": news_id, "mi": market_insight[:500]},
+            {"ntype": parsed.get("news_type", "announcement"), "nid": news_id, "mi": market_insight[:500]},
         )
 
         logger.info(f"  ✅ 新闻 #{news_id}: 匹配 {len(matched)} 家, 评分 {saved} 家")
