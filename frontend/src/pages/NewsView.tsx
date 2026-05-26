@@ -39,6 +39,7 @@ const NEWS_TYPES = [
   { key: 'geopolitics', label: '地缘' },
   { key: 'lawsuit', label: '诉讼' },
   { key: 'announcement', label: '公告' },
+  { key: 'industry', label: '行业' },
   { key: 'hr', label: '人事' },
 ]
 
@@ -48,6 +49,7 @@ const NEWS_TYPE_LABELS: Record<string, string> = {
   geopolitics: '地缘',
   lawsuit: '诉讼',
   announcement: '公告',
+  industry: '行业',
   hr: '人事',
 }
 
