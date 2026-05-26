@@ -16,38 +16,47 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
   const svgRef = useRef<SVGSVGElement>(null)
   const centerRef = useRef<HTMLDivElement>(null)
   const tipRef = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
   const tlRef = useRef<gsap.core.Timeline | null>(null)
 
   useEffect(() => {
-    if (!open || !svgRef.current) return
+    if (!open || !svgRef.current || !innerRef.current) return
 
-    const container = overlayRef.current!
+    const inner = innerRef.current
+    const w = inner.clientWidth
+    const h = inner.clientHeight
+    const CX = w / 2
+    const CY = h / 2
+    const maxR = Math.min(w, h) / 2 - 80
+    const innerR = maxR * 0.5
+    const outerR = maxR * 0.75
+
     const svg = svgRef.current!
     const tip = tipRef.current!
+    const box = inner
 
     // clear previous
     svg.innerHTML = ''
-    const existingNodes = container.querySelectorAll('.blast-node')
-    const existingLabels = container.querySelectorAll('.blast-eline, .blast-rlabel, .blast-rline')
-    existingNodes.forEach(el => el.remove())
-    existingLabels.forEach(el => el.remove())
+    const existingNodes = box.querySelectorAll('.blast-node')
+    const existingLabels = box.querySelectorAll('.blast-eline, .blast-rlabel, .blast-rline')
+    existingNodes.forEach((el: Element) => el.remove())
+    existingLabels.forEach((el: Element) => el.remove())
     centerRef.current!.style.opacity = '0'
-    container.querySelectorAll('.blast-sw').forEach(el => (el as HTMLElement).style.opacity = '0.5')
+    box.querySelectorAll('.blast-sw').forEach((el: Element) => (el as HTMLElement).style.opacity = '0.5')
 
     // ── data ──
     const N = companies.length
     if (N === 0) return
 
-    const inner = companies.filter(c => c.is_direct)
-    const outer = companies.filter(c => !c.is_direct)
-    const sorted = [...inner, ...outer]
-    const innerR = 130, outerR = 190
+    const innerCos = companies.filter(c => c.is_direct)
+    const outerCos = companies.filter(c => !c.is_direct)
+    const sorted = [...innerCos, ...outerCos]
 
     let innerIdx = 0, outerIdx = 0
     const positioned = companies.map(c => {
       const isIn = c.is_direct
       const idx = isIn ? innerIdx++ : outerIdx++
-      const total = isIn ? inner.length : outer.length
+      const total = isIn ? innerCos.length : outerCos.length
       const angle = -Math.PI / 2 + (2 * Math.PI * idx) / Math.max(total, 1)
       const r = isIn ? innerR : outerR
       return { ...c, x: CX + r * Math.cos(angle), y: CY + r * Math.sin(angle), angle }
@@ -97,7 +106,7 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
       const reason = c.reason?.slice(0, 4) || ''
       lbl.textContent = reason
       lbl.style.cssText = `position:absolute;z-index:15;font-size:10px;color:${color};white-space:nowrap;pointer-events:none;opacity:0;`
-      container.appendChild(lbl)
+      box.appendChild(lbl)
       edgeLabels.push(lbl)
 
       // tooltip
@@ -106,7 +115,7 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
         tip.style.opacity = '1'
       })
       line.addEventListener('mousemove', (e: MouseEvent) => {
-        const rect = container.getBoundingClientRect()
+        const rect = box.getBoundingClientRect()
         tip.style.left = (e.clientX - rect.left + 12) + 'px'
         tip.style.top = (e.clientY - rect.top - 10) + 'px'
       })
@@ -133,7 +142,7 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
       lbl.className = 'blast-rlabel'
       lbl.textContent = r.label
       lbl.style.cssText = `position:absolute;z-index:15;font-size:9px;color:${r.color};pointer-events:none;opacity:0;`
-      container.appendChild(lbl)
+      box.appendChild(lbl)
       relLabels.push(lbl)
     })
 
@@ -151,7 +160,7 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
           <div style="width:32px;height:32px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex-shrink:0;">${sign}${Math.abs(score).toFixed(1)}</div>
           <div><div style="font-size:12px;font-weight:600;color:#1f2937;">${c.short_name}</div></div>
         </div>`
-      container.appendChild(el)
+      box.appendChild(el)
       nodeEls.push(el)
     })
 
@@ -174,13 +183,13 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
     gsap.set(relLabels, { opacity: 0 })
     gsap.set(relLineEls, { opacity: 0 })
     drawnLines.forEach(d => { gsap.set(d.line, { attr: { x2: CX, y2: CY }, opacity: 0 }) })
-    container.querySelectorAll('.blast-sw').forEach(el => {
+    box.querySelectorAll('.blast-sw').forEach((el: Element) => {
       gsap.set(el, { scale: 0.3, opacity: 0.5 })
     })
     if (centerRef.current) gsap.set(centerRef.current, { scale: 0, opacity: 0 })
 
     // shockwaves
-    const sw = container.querySelectorAll('.blast-sw')
+    const sw = box.querySelectorAll('.blast-sw')
     if (sw[0]) tl.to(sw[0], { scale: 1, opacity: 0, duration: 0.6, ease: 'power2.out' }, 0)
     if (sw[1]) tl.to(sw[1], { scale: 1, opacity: 0, duration: 0.8, ease: 'power2.out' }, 0.05)
     if (sw[2]) tl.to(sw[2], { scale: 1, opacity: 0, duration: 1.0, ease: 'power2.out' }, 0.1)
