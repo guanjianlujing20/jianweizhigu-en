@@ -208,7 +208,7 @@ export default function NewsView() {
         </select>
 
         {/* News type filter */}
-        <div className="flex gap-1.5 flex-wrap ml-10">
+        <div className="flex gap-2 flex-wrap ml-16">
           {NEWS_TYPES.map(t => (
             <button
               key={t.key}
@@ -225,7 +225,7 @@ export default function NewsView() {
         </div>
 
         {/* Score threshold slider */}
-        <div className="flex items-center gap-2 ml-auto mr-12">
+        <div className="flex items-center gap-2 ml-auto mr-20">
           <div
             ref={trackRef}
             className="relative w-36 h-5 cursor-pointer select-none"
