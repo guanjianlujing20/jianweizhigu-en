@@ -41,7 +41,6 @@ const NEWS_TYPES = [
   { key: 'announcement', label: '公告' },
   { key: 'industry', label: '行业' },
   { key: 'hr', label: '人事' },
-  { key: 'rumor', label: '传闻' },
 ]
 
 const NEWS_TYPE_LABELS: Record<string, string> = {
@@ -52,7 +51,6 @@ const NEWS_TYPE_LABELS: Record<string, string> = {
   announcement: '公告',
   industry: '行业',
   hr: '人事',
-  rumor: '传闻',
 }
 
 function formatTime(ts: string): { dateLabel: string; timeLabel: string; dayLabel: string } {
