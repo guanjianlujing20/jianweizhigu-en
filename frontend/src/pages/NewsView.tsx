@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, NewsItem } from '@/api'
 import { Card } from '@/components/ui/card'
+import BlastChainModal from '@/components/BlastChainModal'
 
 const PAGE_SIZE = 40
 
@@ -89,6 +90,7 @@ export default function NewsView() {
   const [typeKey, setTypeKey] = useState('')
   const [threshold, setThreshold] = useState(0.05)
   const [offset, setOffset] = useState(0)
+  const [blastItem, setBlastItem] = useState<NewsItem | null>(null)
   const trackRef = useRef<HTMLDivElement>(null)
   const handleRef = useRef<HTMLDivElement>(null)
   const fillRef = useRef<HTMLDivElement>(null)
@@ -298,6 +300,16 @@ export default function NewsView() {
                               波及 {item.impact_count} 家
                             </span>
                           )}
+                          {item.top_companies.length > 0 && (
+                            <button
+                              className="text-sm px-1.5 py-0.5 rounded border-none outline-none cursor-pointer transition-all"
+                              style={{ background: '#e8f4f8', color: '#5e6ad2' }}
+                              onClick={() => setBlastItem(item)}
+                              title="查看波及链"
+                            >
+                              🌊 波及链
+                            </button>
+                          )}
                           <span className="flex-1" />
                           {item.url && item.url.startsWith('http') && (
                             <a href={item.url} target="_blank" rel="noopener noreferrer" className="no-underline" title="查看原文">
@@ -429,6 +441,12 @@ export default function NewsView() {
           )}
         </div>
       )}
+      <BlastChainModal
+        open={blastItem !== null}
+        onClose={() => setBlastItem(null)}
+        title={blastItem?.title || ''}
+        companies={blastItem?.top_companies || []}
+      />
     </div>
   )
 }

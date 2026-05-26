@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><title>波及链 - d3-force + 爆炸入场</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#f5f5f5;display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif}
+#app{position:relative;width:820px;height:660px;background:#fff;border-radius:16px;box-shadow:0 2px 24px rgba(0,0,0,.06);overflow:hidden}
+svg{display:block;width:100%;height:100%;position:absolute;inset:0}
+#info{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:10;background:#fff;padding:6px 18px;border-radius:20px;border:1px solid #eee;font-size:13px;color:#888;display:flex;gap:12px;white-space:nowrap}
+#info .tag{background:#f0f0f0;padding:2px 8px;border-radius:10px;font-size:11px}
+.legend{position:absolute;top:14px;right:16px;z-index:10;font-size:11px;color:#999;display:flex;flex-direction:column;gap:5px}
+.legend-item{display:flex;align-items:center;gap:6px}
+.ld{width:8px;height:8px;border-radius:50%}
+.sw{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;border:1px solid;pointer-events:none;z-index:1}
+.ctl{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:10;display:flex;gap:8px}
+.ctl button{padding:8px 22px;border:none;border-radius:20px;background:#111;color:#fff;font-size:13px;cursor:pointer}
+.ctl button:hover{opacity:.8}
+#tip{position:absolute;z-index:20;background:rgba(0,0,0,.8);color:#fff;padding:6px 12px;border-radius:8px;font-size:11px;pointer-events:none;opacity:0;transition:opacity .15s}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="info"><span class="tag">💥 快讯</span><span>特斯拉通知宁德时代将减少电池采购量</span><span style="color:#ddd">|</span><span>冲击 <strong>5</strong> 家</span></div>
+  <div class="legend">
+    <div class="legend-item"><div class="ld" style="background:#dc2626"></div>利好</div>
+    <div class="legend-item"><div class="ld" style="background:#059669"></div>利空</div>
+    <div class="legend-item"><div style="width:20px;height:2px;background:#bbb"></div>直接关联</div>
+    <div class="legend-item"><div style="width:20px;border-top:2px dashed #bbb"></div>间接关联</div>
+  </div>
+  <svg id="s"></svg>
+  <div class="sw" style="width:200px;height:200px;border-color:rgba(0,0,0,.04)" id="sw1"></div>
+  <div class="sw" style="width:360px;height:360px;border-color:rgba(0,0,0,.025)" id="sw2"></div>
+  <div class="sw" style="width:540px;height:540px;border-color:rgba(0,0,0,.015)" id="sw3"></div>
+  <div id="tip"></div>
+  <div class="ctl"><button id="go">▶ 爆炸入场</button><button id="rs">重置</button></div>
+</div>
+
+<script>
+const CX = 410, CY = 330
+
+const comps = [
+  {id:'a', name:'宁德时代', sc:-0.85, dir:true,  col:'#059669', re:'被大客户砍单，直接影响营收'},
+  {id:'b', name:'亿纬锂能', sc: 0.30, dir:true,  col:'#dc2626', re:'竞对承接订单转移，间接利好'},
+  {id:'c', name:'赣锋锂业', sc:-0.15, dir:false, col:'#059669', re:'上游锂资源需求间接减少'},
+  {id:'d', name:'比亚迪',   sc: 0.10, dir:false, col:'#dc2626', re:'竞争格局改善，替代供应商受益'},
+  {id:'e', name:'国轩高科', sc:-0.08, dir:false, col:'#059669', re:'行业需求预期下调，影响出货'},
+]
+
+const rels = [
+  {s:'a',t:'b',l:'直接竞对',c:'#e67e22'},{s:'a',t:'e',l:'同业竞争',c:'#e67e22'},
+  {s:'a',t:'d',l:'下游竞争',c:'#9b59b6'},{s:'a',t:'c',l:'上游采购',c:'#3498db'},
+]
+
+const byId = {}; comps.forEach(function(c) { byId[c.id] = c })
+
+// simulation nodes
+const cNode = {id:'_c', x:CX, y:CY}
+const sNodes = [cNode, ...comps.map(function(c) { return {id:c.id, x:CX, y:CY} })]
+
+const sim = d3.forceSimulation(sNodes)
+  .force('link', d3.forceLink(comps.map(function(c) { return {source:'_c', target:c.id} }))
+    .id(function(d) { return d.id }).distance(180).strength(0.3))
+  .force('charge', d3.forceManyBody().strength(-300))
+  .force('center', d3.forceCenter(CX, CY))
+  .force('collide', d3.forceCollide(55))
+  .stop()
+
+const svg = d3.select('#s')
+const g = svg.append('g')
+
+// zoom
+svg.call(d3.zoom().scaleExtent([0.3,3]).on('zoom', function(e) { g.attr('transform', e.transform) }))
+
+// === draw elements ===
+// main edges (center -> company)
+var mainLines = g.append('g').selectAll('line').data(comps).enter().append('line')
+  .attr('stroke', function(d) { return d.col })
+  .attr('stroke-width', function(d) { return d.dir ? 2.5 : 1.5 })
+  .attr('stroke-dasharray', function(d) { return d.dir ? null : '6,4' })
+  .attr('opacity', function(d) { return d.dir ? 0.7 : 0.4 })
+  .attr('x1', CX).attr('y1', CY).attr('x2', CX).attr('y2', CY)
+  .style('cursor', 'pointer')
+
+var mainLabs = g.append('g').selectAll('text').data(comps).enter().append('text')
+  .text(function(d) { return d.re }).attr('font-size','9px')
+  .attr('fill', function(d) { return d.col }).attr('text-anchor','middle').attr('opacity',0)
+
+// relation edges
+var rlG = g.append('g')
+var rlPaths = rlG.selectAll('path').data(rels).enter().append('path')
+  .attr('fill','none').attr('stroke', function(d) { return d.c })
+  .attr('stroke-width',1).attr('stroke-dasharray','5,4').attr('opacity',0)
+
+var rlLabs = rlG.selectAll('text').data(rels).enter().append('text')
+  .text(function(d) { return d.l }).attr('font-size','9px')
+  .attr('fill', function(d) { return d.c }).attr('text-anchor','middle').attr('opacity',0)
+
+// company nodes
+var ng = g.append('g')
+comps.forEach(function(d, i) {
+  ng.append('circle').attr('r', d.dir ? 24 : 20).attr('fill', d.col)
+    .attr('stroke','#fff').attr('stroke-width',3)
+    .style('cursor','grab')
+    .style('filter','drop-shadow(0 2px 6px rgba(0,0,0,0.1))')
+    .on('mouseenter', function() { d3.select(this).attr('stroke','#333').attr('stroke-width',4) })
+    .on('mouseleave', function() { d3.select(this).attr('stroke','#fff').attr('stroke-width',3) })
+})
+
+// score text inside circle
+ng.selectAll('text.sc').data(comps).enter().append('text')
+  .text(function(d) { return (d.sc > 0 ? '+' : '') + d.sc.toFixed(1) })
+  .attr('font-size', function(d) { return d.dir ? '13px' : '11px' })
+  .attr('fill','#fff').attr('text-anchor','middle').attr('dominant-baseline','central')
+  .style('font-weight','700').style('pointer-events','none')
+
+// company name below
+ng.selectAll('text.nm').data(comps).enter().append('text')
+  .text(function(d) { return d.name }).attr('font-size','12px')
+  .attr('fill','#333').attr('text-anchor','middle')
+  .style('font-weight','600').style('pointer-events','none')
+
+// sub label
+ng.selectAll('text.sb').data(comps).enter().append('text')
+  .text(function(d) { return d.dir ? '直接关联' : '间接关联' })
+  .attr('font-size','10px').attr('fill','#999').attr('text-anchor','middle')
+  .style('pointer-events','none')
+
+// drag
+var circles = ng.selectAll('circle')
+circles.call(d3.drag()
+  .on('start', function(e, d) {
+    if(!e.active) sim.alphaTarget(0.3).restart()
+    d.fx = d.x; d.fy = d.y
+  })
+  .on('drag', function(e, d) { d.fx = e.x; d.fy = e.y })
+  .on('end', function(e, d) { if(!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null })
+)
+
+// tooltip
+var tip = document.getElementById('tip')
+mainLines
+  .on('mouseenter', function(e, d) { tip.textContent = d.re; tip.style.opacity = 1 })
+  .on('mousemove', function(e) {
+    var r = document.getElementById('app').getBoundingClientRect()
+    tip.style.left = (e.clientX - r.left + 12) + 'px'
+    tip.style.top = (e.clientY - r.top - 10) + 'px'
+  })
+  .on('mouseleave', function() { tip.style.opacity = 0 })
+
+// === tick ===
+sim.on('tick', function() {
+  mainLines.attr('x2', function(d) {
+    var n = sNodes.find(function(n) { return n.id === d.id })
+    return n ? n.x : CX
+  }).attr('y2', function(d) {
+    var n = sNodes.find(function(n) { return n.id === d.id })
+    return n ? n.y : CY
+  })
+  mainLabs.attr('x', function(d) {
+    var n = sNodes.find(function(n) { return n.id === d.id })
+    return n ? (CX + n.x) / 2 : CX
+  }).attr('y', function(d) {
+    var n = sNodes.find(function(n) { return n.id === d.id })
+    return n ? (CY + n.y) / 2 - 10 : CY
+  })
+  rlPaths.attr('d', function(d) {
+    var s = sNodes.find(function(n) { return n.id === d.s })
+    var t = sNodes.find(function(n) { return n.id === d.t })
+    if(!s || !t) return ''
+    var mx = (s.x + t.x) / 2, my = (s.y + t.y) / 2
+    var dx = t.x - s.x, dy = t.y - s.y, dist = Math.sqrt(dx*dx + dy*dy) || 1
+    return 'M' + s.x + ',' + s.y + ' Q' + (mx - dy/dist*20) + ',' + (my + dx/dist*20) + ' ' + t.x + ',' + t.y
+  })
+  rlLabs.attr('x', function(d) {
+    var s = sNodes.find(function(n) { return n.id === d.s })
+    var t = sNodes.find(function(n) { return n.id === d.t })
+    return (s.x + t.x) / 2
+  }).attr('y', function(d) {
+    var s = sNodes.find(function(n) { return n.id === d.s })
+    var t = sNodes.find(function(n) { return n.id === d.t })
+    return (s.y + t.y) / 2 - 12
+  })
+  circles.attr('cx', function(d) { return d.x }).attr('cy', function(d) { return d.y })
+  ng.selectAll('text.sc').attr('x', function(d) { return d.x }).attr('y', function(d) { return d.y })
+  ng.selectAll('text.nm').attr('x', function(d) { return d.x }).attr('y', function(d) { return d.y + (d.dir ? 28 : 24) })
+  ng.selectAll('text.sb').attr('x', function(d) { return d.x }).attr('y', function(d) { return d.y + (d.dir ? 44 : 38) })
+})
+
+// === animation ===
+function resetAll() {
+  sim.stop()
+  sNodes.forEach(function(n) { n.x = CX; n.y = CY; n.fx = null; n.fy = null })
+  g.attr('opacity', 0)
+  circles.attr('opacity', 0)
+  ng.selectAll('text').attr('opacity', 0)
+  mainLines.attr('opacity', 0)
+  mainLabs.attr('opacity', 0)
+  rlPaths.attr('opacity', 0)
+  rlLabs.attr('opacity', 0)
+  sim.tick()
+}
+
+function play() {
+  resetAll()
+  // center
+  d3.select('#sw1').transition().duration(600).ease(d3.easeQuadOut)
+    .style('transform','translate(-50%,-50%) scale(1)').style('opacity',0)
+  d3.select('#sw2').transition().duration(800).ease(d3.easeQuadOut).delay(50)
+    .style('transform','translate(-50%,-50%) scale(1)').style('opacity',0)
+  d3.select('#sw3').transition().duration(1000).ease(d3.easeQuadOut).delay(100)
+    .style('transform','translate(-50%,-50%) scale(1)').style('opacity',0)
+  // svg group
+  g.transition().duration(1).delay(250).attr('opacity', 1)
+  // main edges
+  mainLines.attr('opacity', 0)
+  mainLines.transition().duration(400).delay(300)
+    .attr('opacity', function(d) { return d.dir ? 0.7 : 0.4 })
+  // nodes staggered
+  var st = 350, pd = 80
+  circles.each(function(d, i) {
+    d3.select(this).attr('opacity', 0)
+    d3.select(this).transition().delay(st + i*pd).duration(350).attr('opacity', 1)
+      .on('end', function() { if(i === comps.length-1) sim.alpha(1).restart() })
+  })
+  ng.selectAll('text').transition().delay(st).duration(1).attr('opacity', 1)
+  // edge labels
+  mainLabs.transition().delay(st + comps.length*pd + 500).duration(300).attr('opacity', 1)
+  // relation edges
+  var rd = st + comps.length*pd + 1200
+  rlPaths.transition().delay(rd).duration(400).attr('opacity', 0.5)
+  rlLabs.transition().delay(rd + 200).duration(300).attr('opacity', 1)
+}
+
+document.getElementById('go').addEventListener('click', play)
+document.getElementById('rs').addEventListener('click', resetAll)
+
+g.attr('opacity', 0)
+sim.tick()
+setTimeout(play, 600)
+</script>
+</body>
+</html>

@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>波及链传导图 Demo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #f5f5f5;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+.graph-container {
+  position: relative;
+  width: 780px;
+  height: 620px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 2px 24px rgba(0,0,0,0.06);
+  overflow: hidden;
+}
+
+/* ── SVG layer ── */
+svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* ── Center node ── */
+.center-node {
+  position: absolute;
+  width: 48px;
+  z-index: 10;
+  text-align: center;
+  cursor: grab;
+  user-select: none;
+}
+.center-node:active { cursor: grabbing; }
+.center-icon {
+  width: 48px; height: 48px;
+  background: radial-gradient(circle at 35% 35%, #5a5a6e, #2d2d3f);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.15), inset 0 -2px 6px rgba(0,0,0,0.2);
+  position: relative;
+}
+.center-icon .ripple {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(100,140,200,0.15);
+  animation: none;
+  pointer-events: none;
+}
+.center-icon .ripple:nth-child(2) { inset: -12px; border-width: 1.5px; }
+.center-icon .ripple:nth-child(3) { inset: -22px; border-width: 1px; }
+.center-icon .ripple:nth-child(4) { inset: -34px; border-width: 0.8px; }
+
+@keyframes rippleExpand {
+  0%   { transform: scale(0.5); opacity: 0.5; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.center-icon.animating .ripple {
+  animation: rippleExpand 1.2s ease-out infinite;
+}
+.center-icon.animating .ripple:nth-child(2) { animation-delay: 0.15s; }
+.center-icon.animating .ripple:nth-child(3) { animation-delay: 0.35s; }
+.center-icon.animating .ripple:nth-child(4) { animation-delay: 0.55s; }
+.center-label {
+  margin-top: 8px;
+  font-size: 13px; color: #555; font-weight: 500;
+  max-width: 140px;
+  line-height: 1.4;
+}
+
+/* ── Company nodes ── */
+.company-node {
+  position: absolute;
+  z-index: 10;
+  opacity: 0;
+  cursor: pointer;
+}
+.company-card {
+  background: #fff;
+  border-radius: 0;
+  padding: 10px 14px;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: box-shadow 0.2s, transform 0.2s;
+  min-width: 140px;
+}
+.company-node:hover .company-card {
+  box-shadow: none;
+  transform: translateY(-2px);
+}
+.company-avatar {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 13px; color: #fff;
+  flex-shrink: 0;
+}
+.company-info { min-width: 0; }
+.company-name {
+  font-size: 13px; font-weight: 600; color: #1f2937;
+}
+.company-sub {
+  font-size: 11px; color: #999; margin-top: 1px;
+}
+
+/* ── Edge label (reason on connection) ── */
+.edge-label {
+  position: absolute;
+  z-index: 15;
+  font-size: 11px;
+  padding: 0;
+  border-radius: 0;
+  white-space: nowrap;
+  font-weight: 500;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* ── Relationship labels between companies ── */
+.rel-label {
+  position: absolute;
+  z-index: 15;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  color: #999;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  font-weight: 500;
+}
+
+/* ── Controls ── */
+.controls {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex; gap: 8px;
+}
+.btn {
+  padding: 8px 22px;
+  border: none;
+  border-radius: 20px;
+  background: #111;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.btn:hover { opacity: 0.8; }
+.btn-outline {
+  background: transparent;
+  color: #888;
+  border: 1px solid #ddd;
+}
+.btn-sm {
+  padding: 6px 16px; font-size: 11px;
+}
+
+/* ── Info ── */
+.info-bar {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  font-size: 13px;
+  color: #888;
+  background: #fff;
+  padding: 6px 18px;
+  border-radius: 20px;
+  border: 1px solid #eee;
+  display: flex; align-items: center; gap: 12px;
+}
+.info-bar strong { color: #111; }
+.tag-bomb {
+  background: #f0f0f0;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  color: #888;
+}
+
+/* ── Legend ── */
+.legend {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 30;
+  font-size: 11px;
+  color: #999;
+  display: flex; flex-direction: column; gap: 5px;
+}
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+.legend-line { width: 20px; height: 2px; border-radius: 1px; }
+
+/* ── Shockwave ── */
+.sw {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid;
+  pointer-events: none;
+  z-index: 1;
+}
+</style>
+</head>
+<body>
+
+<div class="graph-container" id="graph">
+  <div class="info-bar">
+    <span class="tag-bomb">💥 快讯</span>
+    <span>特斯拉通知宁德时代将减少电池采购量</span>
+    <span style="color:#ddd">|</span>
+    <span>冲击 <strong>5</strong> 家公司 · 强度 <strong>1.48</strong></span>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#dc2626"></div> 利好（+）</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#059669"></div> 利空（-）</div>
+  </div>
+
+  <svg id="lines-svg">
+    <defs>
+      <filter id="shadow-line"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-opacity="0.08"/></filter>
+    </defs>
+  </svg>
+
+  <!-- shockwaves -->
+  <div class="sw" id="sw1" style="width:200px;height:200px;border-color:rgba(0,0,0,0.04)"></div>
+  <div class="sw" id="sw2" style="width:360px;height:360px;border-color:rgba(0,0,0,0.025)"></div>
+  <div class="sw" id="sw3" style="width:540px;height:540px;border-color:rgba(0,0,0,0.015)"></div>
+
+  <!-- center -->
+  <div class="center-node" id="centerNode">
+    <div class="center-icon" id="centerIcon">
+      <div class="ripple"></div>
+      <div class="ripple"></div>
+      <div class="ripple"></div>
+      <div class="ripple"></div>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4" fill="rgba(255,255,255,0.08)"/>
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+      </svg>
+    </div>
+    <div class="center-label">特斯拉砍单宁德时代</div>
+  </div>
+
+  <!-- relationship labels will be injected here -->
+
+  <div class="controls">
+    <button class="btn" id="btnAnimate">▶ 播放动画</button>
+    <button class="btn btn-outline btn-sm" id="btnReset">重置</button>
+  </div>
+</div>
+
+<script>
+// ── layout config ──
+let CX = 390, CY = 310
+
+// rings: inner = direct, outer = indirect
+const companies = [
+  { name: '宁德时代', code: '300750', score: -0.85, direct: true,  color: '#059669', reason: '砍单', ring: 0, angle: -Math.PI / 2 },
+  { name: '亿纬锂能', code: '300014', score:  0.30, direct: true,  color: '#dc2626', reason: '承接订单', ring: 0, angle: -Math.PI / 2 + 1.26 },
+  { name: '赣锋锂业', code: '002460', score: -0.15, direct: false, color: '#059669', reason: '上游利空',  ring: 1, angle: -Math.PI / 2 + 2.51 },
+  { name: '比亚迪',   code: '002594', score:  0.10, direct: false, color: '#dc2626', reason: '格局利好',  ring: 1, angle: -Math.PI / 2 + 3.77 },
+  { name: '国轩高科', code: '002074', score: -0.08, direct: false, color: '#059669', reason: '需求减弱',  ring: 1, angle: -Math.PI / 2 + 5.03 },
+]
+
+const R_INNER = 140
+const R_OUTER = 210
+
+// assign positions
+companies.forEach(c => {
+  const r = c.ring === 0 ? R_INNER : R_OUTER
+  c.x = CX + r * Math.cos(c.angle)
+  c.y = CY + r * Math.sin(c.angle)
+})
+
+const container = document.getElementById('graph')
+const svg = document.getElementById('lines-svg')
+
+// ── build SVG elements ──
+const drawnLines = []
+
+function addLine(x1, y1, x2, y2, opts = {}) {
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line')
+  line.setAttribute('x1', x1)
+  line.setAttribute('y1', y1)
+  line.setAttribute('x2', x1)  // start at same point for draw animation
+  line.setAttribute('y2', y1)
+  line.setAttribute('stroke', opts.color || '#bbb')
+  line.setAttribute('stroke-width', opts.width || 2)
+  line.setAttribute('stroke-dasharray', 'none')
+  line.setAttribute('stroke-linecap', 'round')
+  line.setAttribute('opacity', opts.opacity || 0.6)
+  svg.appendChild(line)
+  return { line, x2, y2 }
+}
+
+// ── build UI ──
+const nodeEls = []
+
+companies.forEach((c, i) => {
+  const el = document.createElement('div')
+  el.className = 'company-node'
+  el.style.left = c.x - 32 + 'px'
+  el.style.top = c.y - 28 + 'px'
+
+  const impactLabel = c.score > 0 ? `+${c.score.toFixed(2)}` : c.score.toFixed(2)
+  el.innerHTML = `
+    <div class="company-card">
+      <div class="company-avatar" style="background:${c.color}">${impactLabel}</div>
+      <div class="company-info">
+        <div class="company-name">${c.name}</div>
+      </div>
+    </div>
+  `
+  container.appendChild(el)
+
+  // line from center to company
+  const l = addLine(CX, CY, c.x, c.y, {
+    color: c.color,
+    width: c.direct ? 2 : 1.5,
+    dashed: !c.direct,
+    opacity: c.direct ? 0.7 : 0.4,
+  })
+  drawnLines.push({ line: l, company: c, type: 'main' })
+
+  nodeEls.push({ el, ...c })
+})
+
+// ── make nodes draggable ──
+nodeEls.forEach(function(n, idx) {
+  const mainLine = drawnLines[idx] // main edge for this node
+  const el = n.el
+
+  el.style.cursor = 'grab'
+  el.addEventListener('pointerdown', function(e) {
+    e.preventDefault()
+    el.setPointerCapture(e.pointerId)
+    el.style.cursor = 'grabbing'
+
+    const rect = container.getBoundingClientRect()
+    const startX = e.clientX
+    const startY = e.clientY
+    const origLeft = parseFloat(el.style.left)
+    const origTop = parseFloat(el.style.top)
+
+    function onMove(ev) {
+      const dx = ev.clientX - startX
+      const dy = ev.clientY - startY
+      const newLeft = origLeft + dx
+      const newTop = origTop + dy
+
+      // update node position
+      el.style.left = newLeft + 'px'
+      el.style.top = newTop + 'px'
+
+      // update node circle center
+      const cx = newLeft + 32
+      const cy = newTop + 28
+
+      // update main line endpoint
+      if (mainLine && mainLine.line) {
+        mainLine.line.line.setAttribute('x2', cx)
+        mainLine.line.line.setAttribute('y2', cy)
+      }
+
+      // update edge label position (midpoint)
+      if (edgeLabels[idx]) {
+        var emx = (CX + cx) / 2;
+        var emy = (CY + cy) / 2;
+        edgeLabels[idx].style.left = (emx - edgeLabels[idx].textContent.length * 3.5) + 'px'
+        edgeLabels[idx].style.top = (emy - 7) + 'px'
+      }
+
+      // update relationship lines that involve this node
+      rels.forEach(function(r, ri) {
+        const otherNode = r.from === idx ? nodeEls[r.to] : r.to === idx ? nodeEls[r.from] : null
+        if (!otherNode) return
+
+        const dl = drawnLines[nodeEls.length + ri]
+        if (!dl) return
+
+        const otherCx = parseFloat(otherNode.el.style.left) + 32
+        const otherCy = parseFloat(otherNode.el.style.top) + 28
+
+        const lx = r.from === idx ? cx : otherCx
+        const ly = r.from === idx ? cy : otherCy
+        const rx = r.from === idx ? otherCx : cx
+        const ry = r.from === idx ? otherCy : cy
+
+        dl.line.line.setAttribute('x1', lx)
+        dl.line.line.setAttribute('y1', ly)
+        dl.line.line.setAttribute('x2', rx)
+        dl.line.line.setAttribute('y2', ry)
+
+        // update rel label
+        if (relLabels[ri]) {
+          relLabels[ri].style.left = ((lx + rx) / 2 - 24) + 'px'
+          relLabels[ri].style.top = ((ly + ry) / 2 - 8) + 'px'
+        }
+      })
+    }
+
+    function onUp() {
+      el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointerup', onUp)
+      el.style.cursor = 'grab'
+    }
+
+    el.addEventListener('pointermove', onMove)
+    el.addEventListener('pointerup', onUp)
+  })
+})
+
+// ── relationship lines BETWEEN companies ──
+// competitor: 亿纬锂能 ↔ 宁德时代
+const rels = [
+  { from: 0, to: 1, label: '直接竞对', color: '#e67e22' },
+  { from: 0, to: 4, label: '同业竞争', color: '#e67e22' },
+  { from: 0, to: 3, label: '下游竞争', color: '#9b59b6' },
+  { from: 0, to: 2, label: '上游采购', color: '#3498db' },
+]
+
+const relLabels = []
+rels.forEach(r => {
+  const a = companies[r.from]
+  const b = companies[r.to]
+  const mx = (a.x + b.x) / 2
+  const my = (a.y + b.y) / 2
+
+  const l = addLine(a.x, a.y + 28, b.x, b.y + 28, {
+    color: r.color,
+    width: 1,
+    dashed: false,
+    opacity: 0.3,
+  })
+  drawnLines.push({ line: l, type: 'rel' })
+
+  // label
+  const lbl = document.createElement('div')
+  lbl.className = 'rel-label'
+  lbl.textContent = r.label
+  lbl.style.left = mx - 24 + 'px'
+  lbl.style.top = my - 8 + 'px'
+  lbl.style.borderColor = r.color
+  lbl.style.color = r.color
+  container.appendChild(lbl)
+  relLabels.push(lbl)
+})
+
+// ── edge labels (reason on main lines) ──
+const edgeLabels = []
+nodeEls.forEach((c, i) => {
+  const mx = (CX + c.x) / 2
+  const my = (CY + c.y) / 2
+  const lbl = document.createElement('div')
+  lbl.className = 'edge-label'
+  lbl.textContent = c.reason
+  lbl.style.left = (mx - lbl.textContent.length * 3.5) + 'px'
+  lbl.style.top = (my - 7) + 'px'
+  lbl.style.color = c.color
+  container.appendChild(lbl)
+  edgeLabels.push(lbl)
+})
+
+// ── center node positioning & drag ──
+const centerEl = document.getElementById('centerNode')
+centerEl.style.left = (CX - 24) + 'px'
+centerEl.style.top = (CY - 24) + 'px'
+
+function updateAllLines() {
+  // update all main lines from center to companies
+  nodeEls.forEach(function(n, idx) {
+    const dl = drawnLines[idx]
+    if (!dl || !dl.line) return
+    const cx = parseFloat(n.el.style.left) + 32 // circle center
+    const cy = parseFloat(n.el.style.top) + 28
+    dl.line.line.setAttribute('x1', CX)
+    dl.line.line.setAttribute('y1', CY)
+    dl.line.line.setAttribute('x2', cx)
+    dl.line.line.setAttribute('y2', cy)
+    // edge label
+    if (edgeLabels[idx]) {
+      var mx = (CX + cx) / 2;
+      var my = (CY + cy) / 2;
+      edgeLabels[idx].style.left = (mx - edgeLabels[idx].textContent.length * 3.5) + 'px'
+      edgeLabels[idx].style.top = (my - 7) + 'px'
+    }
+  })
+  // update relationship lines
+  rels.forEach(function(r, ri) {
+    const a = nodeEls[r.from]
+    const b = nodeEls[r.to]
+    const dl = drawnLines[nodeEls.length + ri]
+    if (!dl || !a || !b) return
+    const ax = parseFloat(a.el.style.left) + 32
+    const ay = parseFloat(a.el.style.top) + 28
+    const bx = parseFloat(b.el.style.left) + 32
+    const by = parseFloat(b.el.style.top) + 28
+    dl.line.line.setAttribute('x1', ax)
+    dl.line.line.setAttribute('y1', ay)
+    dl.line.line.setAttribute('x2', bx)
+    dl.line.line.setAttribute('y2', by)
+    if (relLabels[ri]) {
+      relLabels[ri].style.left = ((ax + bx) / 2 - 24) + 'px'
+      relLabels[ri].style.top = ((ay + by) / 2 - 8) + 'px'
+    }
+  })
+}
+
+centerEl.addEventListener('pointerdown', function(e) {
+  e.preventDefault()
+  centerEl.setPointerCapture(e.pointerId)
+  const startX = e.clientX, startY = e.clientY
+  const origCX = CX, origCY = CY
+  function onMove(ev) {
+    CX = origCX + (ev.clientX - startX)
+    CY = origCY + (ev.clientY - startY)
+    centerEl.style.left = (CX - 24) + 'px'
+    centerEl.style.top = (CY - 24) + 'px'
+    updateAllLines()
+  }
+  function onUp() {
+    centerEl.removeEventListener('pointermove', onMove)
+    centerEl.removeEventListener('pointerup', onUp)
+  }
+  centerEl.addEventListener('pointermove', onMove)
+  centerEl.addEventListener('pointerup', onUp)
+})
+
+// ── animation ──
+let tl = gsap.timeline({ paused: true })
+
+function buildTL() {
+  tl.clear()
+
+  // reset
+  gsap.set('.company-node', { opacity: 0, x: 0, y: 0, scale: 0.8 })
+  gsap.set('.edge-label', { opacity: 0 })
+  gsap.set('.rel-label', { opacity: 0 })
+  drawnLines.forEach(d => {
+    gsap.set(d.line.line, { attr: { x2: d.line.x2, y2: d.line.y2 } })
+  })
+  gsap.set(['#sw1', '#sw2', '#sw3'], { scale: 0.3, opacity: 0.5 })
+  gsap.set('#centerNode', { scale: 0, opacity: 0 })
+  document.getElementById('centerIcon').classList.remove('animating')
+
+  // 1. shockwave rings
+  tl.to('#sw1', { scale: 1, opacity: 0, duration: 0.6, ease: 'power2.out' }, 0)
+  tl.to('#sw2', { scale: 1, opacity: 0, duration: 0.8, ease: 'power2.out' }, 0.05)
+  tl.to('#sw3', { scale: 1, opacity: 0, duration: 1.0, ease: 'power2.out' }, 0.1)
+
+  // 2. center node
+  tl.fromTo('#centerNode', { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2.5)' }, 0.2)
+  tl.call(function() { document.getElementById('centerIcon').classList.add('animating') }, [], undefined, 0.3)
+
+  // 3. main lines draw + nodes appear (staggered)
+  nodeEls.forEach((n, i) => {
+    const delay = 0.4 + i * 0.12
+
+    // line draw
+    const d = drawnLines[i]
+    if (d.type === 'main') {
+      tl.to(d.line.line, { attr: { x2: d.line.x2, y2: d.line.y2 }, duration: 0.3, ease: 'power2.out' }, delay)
+    }
+
+    // node flies in
+    tl.to(n.el, {
+      opacity: 1, scale: 1,
+      x: 0, y: 0,
+      duration: 0.35,
+      ease: 'power3.out'
+    }, delay + 0.05)
+
+    // edge label appears
+    tl.to(edgeLabels[i], { opacity: 1, y: 0, duration: 0.2, ease: 'power2.out' }, delay + 0.15)
+  })
+
+  // 4. relationship lines (appear after all companies)
+  const relStart = 0.4 + nodeEls.length * 0.12 + 0.3
+  rels.forEach((r, i) => {
+    const d = drawnLines[nodeEls.length + i]
+    if (d.type === 'rel') {
+      tl.to(d.line.line, { attr: { x2: d.line.x2, y2: d.line.y2 }, duration: 0.25, ease: 'power2.out' }, relStart + i * 0.15)
+      tl.to(relLabels[i], { opacity: 1, duration: 0.2 }, relStart + i * 0.15 + 0.1)
+    }
+  })
+}
+
+buildTL()
+
+document.getElementById('btnAnimate').addEventListener('click', () => { tl.restart() })
+document.getElementById('btnReset').addEventListener('click', () => { tl.progress(0).pause() })
+
+setTimeout(() => tl.restart(), 600)
+</script>
+</body>
+</html>
