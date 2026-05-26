@@ -7,8 +7,7 @@ const PAGE_SIZE = 40
 
 const SOURCE_OPTIONS: { code: string; name: string }[] = [
   { code: 'cls_telegraph', name: '财联社电报' },
-  { code: 'wallstreetcn_live', name: '华尔街见闻·快讯' },
-  { code: 'wallstreetcn_article', name: '华尔街见闻·文章' },
+  { code: 'wallstreetcn', name: '华尔街见闻' },
   { code: 'eastmoney_global', name: '东方财富' },
   { code: 'cninfo', name: '巨潮资讯网' },
   { code: 'sse_announcement', name: '上交所公告' },
@@ -18,6 +17,7 @@ const SOURCE_OPTIONS: { code: string; name: string }[] = [
 
 const SOURCE_COLORS: Record<string, string> = {
   cls_telegraph: '#e67e22',
+  wallstreetcn: '#3498db',
   wallstreetcn_live: '#3498db',
   wallstreetcn_article: '#2ecc71',
   eastmoney_global: '#e74c3c',
@@ -30,6 +30,13 @@ const SOURCE_COLORS: Record<string, string> = {
 function getItemMaxScore(item: NewsItem): number {
   if (!item.top_companies || item.top_companies.length === 0) return 0
   return Math.max(...item.top_companies.map(c => Math.abs(c.score)))
+}
+
+const WALLSTREETCN_CODES = ['wallstreetcn_live', 'wallstreetcn_article']
+
+function getSourceName(code: string): string {
+  if (WALLSTREETCN_CODES.includes(code)) return '华尔街见闻'
+  return SOURCE_OPTIONS.find(o => o.code === code)?.name || code
 }
 
 const NEWS_TYPES = [
@@ -92,7 +99,7 @@ export default function NewsView() {
     else setLoadingMore(true)
     try {
       const res = await api.getTimeline({
-        source: src || undefined,
+        source: src && src !== 'wallstreetcn' ? src : undefined,
         news_type: type || undefined,
         limit: PAGE_SIZE,
         offset: off,
@@ -157,7 +164,9 @@ export default function NewsView() {
   // Client-side score threshold filter
   const sourceFiltered = !sourceCode
     ? items
-    : items.filter(item => item.source.code === sourceCode)
+    : sourceCode === 'wallstreetcn'
+      ? items.filter(item => item.source.code === 'wallstreetcn_live' || item.source.code === 'wallstreetcn_article')
+      : items.filter(item => item.source.code === sourceCode)
   const filteredItems = sourceFiltered.filter(item => getItemMaxScore(item) >= threshold)
   const hiddenCount = sourceFiltered.length - filteredItems.length
 
@@ -282,7 +291,7 @@ export default function NewsView() {
                         <div className="flex items-center gap-2 mb-1.5">
                           <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ background: sourceDot }} />
                           <span className="text-sm" style={{ color: sourceDot, fontWeight: 500 }}>
-                            {SOURCE_OPTIONS.find(o => o.code === item.source.code)?.name || item.source.code}
+                            {getSourceName(item.source.code)}
                           </span>
                           {item.impact_count > 0 && (
                             <span className="text-sm px-1.5 py-0.5 rounded" style={{ background: '#f0f0f0', color: '#888' }}>
@@ -378,7 +387,7 @@ export default function NewsView() {
             {threshold > 0
               ? `暂无冲击力 ≥ ${threshold.toFixed(2)} 的新闻`
               : sourceCode
-                ? `「${SOURCE_OPTIONS.find(o => o.code === sourceCode)?.name || sourceCode}」暂无评分新闻`
+                ? `「${getSourceName(sourceCode)}」暂无评分新闻`
                 : '暂无评分新闻'}
           </p>
         </div>
