@@ -36,7 +36,7 @@ const NEWS_TYPES = [
   { key: '', label: '全部' },
   { key: 'policy', label: '政策' },
   { key: 'earnings', label: '财报' },
-  { key: 'supply', label: '产业' },
+  { key: 'geopolitics', label: '地缘' },
   { key: 'lawsuit', label: '诉讼' },
   { key: 'announcement', label: '公告' },
   { key: 'industry', label: '行业' },
@@ -46,7 +46,7 @@ const NEWS_TYPES = [
 const NEWS_TYPE_LABELS: Record<string, string> = {
   policy: '政策',
   earnings: '财报',
-  supply: '产业',
+  geopolitics: '地缘',
   lawsuit: '诉讼',
   announcement: '公告',
   industry: '行业',

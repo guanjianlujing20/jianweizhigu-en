@@ -98,7 +98,7 @@ class ScoringEngine:
             {"role": "system", "content": (
                 "你是一个A股市场分析专家。分析以下新闻，输出JSON格式：\n"
                 "{\n"
-                '  "news_type": "policy|earnings|supply|lawsuit|industry|hr|rumor",\n'
+                '  "news_type": "policy|earnings|geopolitics|lawsuit|industry|hr",\n'
                 '  "sentiment": "positive|negative|neutral",\n'
                 '  "summary": "一句话总结(20字以内)",\n'
                 '  "market_insight": "市场影响分析(50字以内)。说明：谁受益/受损、是否有A股公司直接参与。如果没有A股公司直接参与，明确说明；如果有港股/美股等其他市场关联方也可提及。如果只是泛行业消息，从行业角度分析影响。"\n'
