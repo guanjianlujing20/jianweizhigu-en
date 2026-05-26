@@ -226,3 +226,56 @@ class CompanyMatcher:
         # 按置信度降序
         matched.sort(key=lambda x: x["confidence"], reverse=True)
         return matched
+
+    async def expand_with_competitors(
+        self,
+        matched: list[dict],
+        db: AsyncSession,
+        max_per_industry: int = 3,
+    ) -> list[dict]:
+        """对匹配到的公司，扩展同行业其他公司（竞对）
+
+        比如匹配到宁德时代，会补充亿纬锂能、国轩高科等同行业公司，
+        让LLM判断竞对是否受益。
+
+        返回: 扩展后的公司列表（新增的竞对用较低置信度）
+        """
+        if not matched:
+            return []
+
+        # 收集所有涉及到的行业
+        industries = set()
+        for c in matched:
+            if c.get("industry"):
+                industries.add(c["industry"])
+
+        if not industries:
+            return matched
+
+        existing_codes = {c["code"] for c in matched}
+
+        for industry in industries:
+            # 从数据库查询同行业其他公司（排除已匹配的）
+            result = await db.execute(
+                text("""
+                    SELECT code, short_name, name, industry FROM companies
+                    WHERE industry = :industry AND NOT (code = ANY(:excluded))
+                    ORDER BY id ASC
+                    LIMIT :limit
+                """),
+                {"industry": industry, "excluded": list(existing_codes) if existing_codes else ["__none__"], "limit": max_per_industry},
+            )
+            rows = result.fetchall()
+            for r in rows:
+                code, short_name, name, ind = r
+                if code not in existing_codes:
+                    matched.append({
+                        "code": code,
+                        "short_name": short_name or "",
+                        "name": name or "",
+                        "industry": ind or "",
+                        "confidence": 0.5,  # 竞对匹配，中等偏低置信度
+                    })
+                    existing_codes.add(code)
+
+        return matched

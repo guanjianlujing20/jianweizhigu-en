@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- 朱文印章 - 红色印章风格 -->
+  <rect x="0" y="0" width="64" height="64" rx="14" fill="#c53a3a"/>
+
+  <!-- 印章边框 -->
+  <rect x="6" y="6" width="52" height="52" rx="6" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-opacity="0.9"/>
+
+  <!-- "见" 字 - 篆意风格 -->
+  <!-- 目字旁 (eye radical) - 上方 -->
+  <rect x="17" y="14" width="14" height="16" rx="1" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-opacity="0.95"/>
+  <line x1="17" y1="18" x2="31" y2="18" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.5"/>
+  <line x1="17" y1="22" x2="31" y2="22" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.5"/>
+  <line x1="17" y1="26" x2="31" y2="26" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.5"/>
+
+  <!-- 儿字底 (legs) -->
+  <path d="M22,34 L22,44 Q26,50 34,50" fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity="0.9" stroke-linecap="round"/>
+
+  <!-- 底部K线元素 - 暗嵌 -->
+  <rect x="37" y="38" width="3" height="8" rx="0.5" fill="#ffffff" fill-opacity="0.2"/>
+  <rect x="43" y="34" width="3" height="12" rx="0.5" fill="#ffffff" fill-opacity="0.2"/>
+</svg>

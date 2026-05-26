@@ -6,8 +6,7 @@
   多个channelCode获取所有公告类型
 
 上交所 (SSE):
-  通过 akshare 的 stock_info_sse_dashboard() 获取公告列表
-  备用: 直接请求 SSE 公告页面
+  API: GET https://query.sse.com.cn/infodisplay/queryLatestBulletinNew.do
 """
 
 import logging
@@ -135,68 +134,14 @@ class SZSEAnnouncementCollector(BaseCollector):
 
 
 class SSEAnnouncementCollector(BaseCollector):
-    """上交所公告采集器
-
-    通过 akshare 获取上交所公告数据。
-    stock_info_sse_dashboard 提供上交所基本信息。
-    同时尝试直接抓取 SSE 公告页面。
-    """
+    """上交所公告采集器"""
 
     def __init__(self, page_size: int = 20):
         super().__init__(source_code="sse_announcement")
         self.page_size = page_size
 
     async def fetch(self) -> list[dict]:
-        items = []
-
-        # 方式1: akshare 获取上交所公告
-        try:
-            items = await self._fetch_akshare()
-        except Exception as e:
-            logger.warning(f"SSE akshare方案失败: {e}")
-
-        # 方式2: 直接API
-        if not items:
-            try:
-                items = await self._fetch_from_api()
-            except Exception as e:
-                logger.warning(f"SSE API方案失败: {e}")
-                items = []
-
-        return items
-
-    async def _fetch_akshare(self) -> list[dict]:
-        """方式1: 通过 akshare 获取"""
-        import akshare as ak
-        import pandas as pd
-
-        items = []
-        try:
-            df = ak.stock_info_sse_dashboard(date=datetime.now().strftime("%Y%m%d"))
-            if df is not None and not df.empty:
-                for _, row in df.iterrows():
-                    title = str(row.get("title", row.get("名称", "")) or "")
-                    if title and title != "nan":
-                        items.append({
-                            "title": title.strip(),
-                            "content": title.strip(),
-                            "summary": title.strip(),
-                            "url": str(row.get("url", row.get("链接", "")) or ""),
-                            "author": "上交所",
-                            "news_type": "announcement",
-                            "published_at": None,
-                        })
-        except ImportError:
-            pass
-        except Exception as e:
-            logger.error(f"akshare SSE dashboard获取失败: {e}")
-
-        if items:
-            logger.info(f"  akshare SSE: {len(items)}条")
-        return items
-
-    async def _fetch_from_api(self) -> list[dict]:
-        """方式2: SSE披露页面API"""
+        """通过 SSE 披露页 API 获取公告"""
         headers = {
             "Referer": "https://www.sse.com.cn/disclosure/listedinfo/announcement/",
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",

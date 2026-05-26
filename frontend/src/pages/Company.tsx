@@ -11,7 +11,7 @@ function ImpactBar({ score }: { score: number }) {
       <div className="h-full rounded-full transition-all" style={{
         width: `${Math.min(width, 100)}%`,
         marginLeft: score < 0 ? 'auto' : '0',
-        background: score > 0 ? '#059669' : '#dc2626',
+        background: score > 0 ? '#dc2626' : '#059669',
       }} />
     </div>
   )
@@ -58,10 +58,10 @@ export default function Company() {
           <span className="text-xs" style={{ color: '#9ca3af' }}>{company.industry}</span>
         </div>
         <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full" style={{
-          background: dashboard.total_score >= 0 ? 'rgba(5,150,105,0.06)' : 'rgba(220,38,38,0.06)',
-          border: `1px solid ${dashboard.total_score >= 0 ? 'rgba(5,150,105,0.15)' : 'rgba(220,38,38,0.15)'}`,
+          background: dashboard.total_score >= 0 ? 'rgba(220,38,38,0.06)' : 'rgba(5,150,105,0.06)',
+          border: `1px solid ${dashboard.total_score >= 0 ? 'rgba(220,38,38,0.15)' : 'rgba(5,150,105,0.15)'}`,
         }}>
-          <span className="text-lg font-bold" style={{ color: dashboard.total_score >= 0 ? '#059669' : '#dc2626' }}>
+          <span className="text-lg font-bold" style={{ color: dashboard.total_score >= 0 ? '#dc2626' : '#059669' }}>
             {dashboard.total_score >= 0 ? '+' : ''}{dashboard.total_score.toFixed(2)}
           </span>
           <span className="text-xs" style={{ color: '#9ca3af' }}>累计冲击</span>
@@ -70,8 +70,8 @@ export default function Company() {
 
       <div className="grid grid-cols-3 gap-2 mb-4">
         {[
-          { label: '正面新闻', value: String(dashboard.positive_news), color: '#059669' },
-          { label: '负面新闻', value: String(dashboard.negative_news), color: '#dc2626' },
+          { label: '正面新闻', value: String(dashboard.positive_news), color: '#dc2626' },
+          { label: '负面新闻', value: String(dashboard.negative_news), color: '#059669' },
           { label: '相关新闻', value: String(dashboard.total_news), color: '#111' },
         ].map(m => (
           <div key={m.label} className="text-center py-3 rounded-lg" style={{ background: '#f9fafb' }}>
@@ -89,11 +89,11 @@ export default function Company() {
           </div>
 
           {sortedNews.map((n, i) => (
-            <Card key={i} className="mb-2" style={{ borderLeft: `3px solid ${n.score > 0 ? '#059669' : '#dc2626'}` }}>
+            <Card key={i} className="mb-2" style={{ borderLeft: `3px solid ${n.score > 0 ? '#dc2626' : '#059669'}` }}>
               <div className="flex items-center gap-2 mb-1.5">
                 <span className="text-xs font-bold px-2 py-0.5 rounded" style={{
-                  background: n.score > 0 ? 'rgba(5,150,105,0.06)' : 'rgba(220,38,38,0.06)',
-                  color: n.score > 0 ? '#059669' : '#dc2626',
+                  background: n.score > 0 ? 'rgba(220,38,38,0.06)' : 'rgba(5,150,105,0.06)',
+                  color: n.score > 0 ? '#dc2626' : '#059669',
                 }}>{n.score > 0 ? '+' : ''}{n.score.toFixed(1)}</span>
                 <span className="text-[11px]" style={{ color: '#9ca3af' }}>
                   {n.published_at ? new Date(n.published_at).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
@@ -112,7 +112,7 @@ export default function Company() {
               <div className="flex items-center gap-2 mt-2">
                 <span className="text-[10px]" style={{ color: '#9ca3af' }}>力度</span>
                 <ImpactBar score={n.score} />
-                <span className="text-[11px] font-bold" style={{ color: n.score > 0 ? '#059669' : '#dc2626' }}>
+                <span className="text-[11px] font-bold" style={{ color: n.score > 0 ? '#dc2626' : '#059669' }}>
                   {n.score > 0 ? '+' : ''}{n.score.toFixed(2)}
                 </span>
               </div>

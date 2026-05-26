@@ -19,6 +19,13 @@ async def lifespan(app: FastAPI):
     """应用生命周期"""
     logger.info("🚀 见微知股服务启动中...")
 
+    # 运行数据库迁移
+    try:
+        from app.migrations import run_migrations
+        run_migrations()
+    except Exception as e:
+        logger.warning(f"⚠️ 数据库迁移失败: {e}")
+
     # 启动采集调度器
     try:
         from app.collectors.scheduler import start as start_collectors
@@ -104,6 +111,9 @@ if os.path.exists(FRONTEND_DIR):
     async def serve_frontend(full_path: str):
         if full_path.startswith("api/"):
             return {"error": "API route not found"}, 404
+        file_path = os.path.join(FRONTEND_DIR, full_path)
+        if os.path.isfile(file_path):
+            return FileResponse(file_path)
         return FileResponse(os.path.join(FRONTEND_DIR, "index.html"))
 else:
     logger.warning(f"⚠️ 前端构建目录不存在: {FRONTEND_DIR}")

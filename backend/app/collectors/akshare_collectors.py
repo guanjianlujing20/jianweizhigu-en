@@ -1,19 +1,17 @@
-"""基于 akshare 的财经新闻采集器
+"""财经新闻采集器
 
-利用 akshare 库获取：
+数据源：
 - 财联社快讯（A级信源）
 - 东方财富全球财经（B级信源）
 - 央视新闻
-- 上交所/深交所总貌数据
 """
 
 import logging
+import requests
 from datetime import datetime, timezone, timedelta
 from typing import Optional
 
 CST = timezone(timedelta(hours=8), name="CST")  # Asia/Shanghai
-import akshare as ak
-import pandas as pd
 
 from app.collectors.base import BaseCollector
 
@@ -44,6 +42,12 @@ def _safe_str(val) -> str:
     return str(val).strip()
 
 
+_CLS_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "Referer": "https://www.cls.cn/telegraph",
+}
+
+
 class CLSCollector(BaseCollector):
     """财联社电报采集器（A级信源）"""
 
@@ -53,22 +57,37 @@ class CLSCollector(BaseCollector):
     async def fetch(self) -> list[dict]:
         items = []
         try:
-            df = ak.stock_info_global_cls(symbol="快讯")
-            for _, row in df.iterrows():
-                title = _safe_str(row.get("标题", ""))
-                content = _safe_str(row.get("内容", ""))
-                date_str = _safe_str(row.get("发布日期", ""))
-                time_str = _safe_str(row.get("发布时间", ""))
-                pub_time = _parse_pub_time(date_str, time_str)
-
+            resp = requests.get(
+                "https://www.cls.cn/nodeapi/telegraphList",
+                headers=_CLS_HEADERS,
+                timeout=15,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            roll_data = data.get("data", {}).get("roll_data", [])
+            for entry in roll_data:
+                title = (entry.get("title") or "").strip()
+                content = (entry.get("content") or "").strip()
                 if not title:
                     continue
+
+                pub_time = None
+                ctime = entry.get("ctime")
+                if ctime:
+                    pub_time = datetime.fromtimestamp(ctime, tz=timezone.utc)
+
+                # 优先用 shareurl，其次用 article_id 构造
+                article_id = entry.get("id")
+                shareurl = entry.get("shareurl") or ""
+                if shareurl and not shareurl.startswith("http"):
+                    shareurl = ""
+                url = shareurl or (f"https://www.cls.cn/detail/{article_id}" if article_id else "")
 
                 items.append({
                     "title": title,
                     "content": content,
                     "summary": content[:200],
-                    "url": f"cls-{hash(title)}",
+                    "url": url,
                     "author": "财联社",
                     "news_type": "industry",
                     "published_at": pub_time,
@@ -82,28 +101,60 @@ class CLSCollector(BaseCollector):
 class EastMoneyGlobalCollector(BaseCollector):
     """东方财富全球财经采集器（B级信源）"""
 
+    API_URL = "https://np-weblist.eastmoney.com/comm/web/getFastNewsList"
+
     def __init__(self):
         super().__init__(source_code="eastmoney_global")
 
     async def fetch(self) -> list[dict]:
         items = []
+        params = {
+            "client": "web",
+            "biz": "web_724",
+            "fastColumn": "102",
+            "sortEnd": "",
+            "pageSize": "200",
+            "req_trace": "1710315450384",
+        }
         try:
-            df = ak.stock_info_global_em()
-            for _, row in df.iterrows():
-                title = _safe_str(row.get("标题", ""))
-                summary = _safe_str(row.get("摘要", ""))
-                link = _safe_str(row.get("链接", row.get("url", "")))
-                pub_str = _safe_str(row.get("发布时间", ""))
-                pub_time = _parse_pub_time(pub_str) if pub_str else None
+            import httpx
+            async with httpx.AsyncClient(timeout=15) as client:
+                resp = await client.get(
+                    self.API_URL,
+                    params=params,
+                    headers={
+                        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+                        "Referer": "https://kuaixun.eastmoney.com/",
+                    },
+                )
+                resp.raise_for_status()
+                data = resp.json()
+
+            for entry in data.get("data", {}).get("fastNewsList", []):
+                title = (entry.get("title") or "").strip()
+                summary = (entry.get("summary") or "").strip()
+                code = entry.get("code", "")
+                show_time = entry.get("showTime", "")
 
                 if not title:
                     continue
+
+                pub_time = None
+                if show_time:
+                    try:
+                        pub_time = datetime.strptime(
+                            str(show_time)[:19], "%Y-%m-%d %H:%M:%S"
+                        ).replace(tzinfo=CST).astimezone(timezone.utc)
+                    except (ValueError, TypeError):
+                        pass
+
+                url = f"https://finance.eastmoney.com/a/{code}.html" if code else ""
 
                 items.append({
                     "title": title,
                     "content": summary,
                     "summary": summary[:200],
-                    "url": link,
+                    "url": url,
                     "author": "东方财富",
                     "news_type": "industry",
                     "published_at": pub_time,
@@ -117,31 +168,42 @@ class EastMoneyGlobalCollector(BaseCollector):
 class CCTVNewsCollector(BaseCollector):
     """央视新闻采集器"""
 
+    LIST_URL = "https://tv.cctv.com/lm/xwlb"
+
     def __init__(self):
         super().__init__(source_code="news_cctv")
 
     async def fetch(self) -> list[dict]:
         items = []
         try:
-            df = ak.news_cctv()
-            for _, row in df.iterrows():
-                title = _safe_str(row.get("title", ""))
-                content = _safe_str(row.get("content", ""))
-                date_str = _safe_str(row.get("date", ""))
-                pub_time = _parse_pub_time(date_str)
-
-                if not title:
-                    continue
-
-                items.append({
-                    "title": title,
-                    "content": content,
-                    "summary": content[:200],
-                    "url": f"cctv-{hash(title)}",
-                    "author": "央视新闻",
-                    "news_type": "policy",
-                    "published_at": pub_time,
-                })
+            import httpx
+            from bs4 import BeautifulSoup
+            async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+                resp = await client.get(
+                    self.LIST_URL,
+                    headers={
+                        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+                    },
+                )
+                resp.raise_for_status()
+                soup = BeautifulSoup(resp.text, "html.parser")
+                for a in soup.select("a[href*='cctv.com/']"):
+                    href = a.get("href", "").strip()
+                    title = a.get_text(strip=True)
+                    if not title or not href.startswith("http"):
+                        continue
+                    # 过滤掉栏目页链接，只保留具体文章
+                    if href.count("/") < 6:
+                        continue
+                    items.append({
+                        "title": title[:200],
+                        "content": title,
+                        "summary": title[:200],
+                        "url": href,
+                        "author": "央视新闻",
+                        "news_type": "policy",
+                        "published_at": None,
+                    })
         except Exception as e:
             logger.error(f"央视新闻采集失败: {e}")
 

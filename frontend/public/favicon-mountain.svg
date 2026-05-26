@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <clipPath id="rounded">
+      <rect x="0" y="0" width="64" height="64" rx="16" ry="16"/>
+    </clipPath>
+  </defs>
+
+  <rect x="0" y="0" width="64" height="64" rx="16" ry="16" fill="#f5f0e8"/>
+
+  <g clip-path="url(#rounded)">
+    <path d="M0,46 Q8,36 16,40 Q24,32 34,38 Q42,30 52,36 Q58,32 64,34 L64,64 L0,64 Z" fill="#2a2a2a" fill-opacity="0.08"/>
+    <path d="M0,50 Q10,40 22,46 Q32,38 44,44 Q54,36 64,42 L64,64 L0,64 Z" fill="#2a2a2a" fill-opacity="0.25"/>
+    <path d="M0,56 Q8,48 20,52 Q30,44 42,50 Q52,42 64,48 L64,64 L0,64 Z" fill="#2a2a2a" fill-opacity="0.88"/>
+
+    <!-- 互换颜色：绿↔红 -->
+    <polygon points="8,22 11,22 11,32 8,32" fill="#ef4444" fill-opacity="0.95"/>
+    <polygon points="15,14 18,14 18,28 15,28" fill="#ef4444" fill-opacity="0.95"/>
+    <polygon points="22,12 25,12 25,26 22,26" fill="#ef4444" fill-opacity="0.95"/>
+    <polygon points="29,16 32,16 32,34 29,34" fill="#22c55e" fill-opacity="0.95"/>
+    <polygon points="36,12 39,12 39,28 36,28" fill="#ef4444" fill-opacity="0.95"/>
+    <polygon points="43,18 46,18 46,30 43,30" fill="#22c55e" fill-opacity="0.85"/>
+    <polygon points="50,10 53,10 53,22 50,22" fill="#ef4444" fill-opacity="0.95"/>
+  </g>
+</svg>

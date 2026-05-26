@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- 一指禅 - "见微" 以指见月 -->
+  <rect x="0" y="0" width="64" height="64" rx="14" fill="#f5f0e8"/>
+
+  <!-- 圆月 -->
+  <circle cx="32" cy="26" r="12" fill="none" stroke="#2a2a2a" stroke-width="1.8" stroke-opacity="0.85"/>
+  <circle cx="32" cy="26" r="10" fill="none" stroke="#2a2a2a" stroke-width="0.5" stroke-opacity="0.2"/>
+
+  <!-- 一指 - 指向月亮 -->
+  <path d="M38,52 L38,42 Q38,38 36,36" fill="none" stroke="#2a2a2a" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.85"/>
+
+  <!-- 指尖所指方向 - K线映射 -->
+  <line x1="30" y1="19" x2="34" y2="19" stroke="#22c55e" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.5"/>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- 圆形徽章 - 极简国风 -->
+  <rect x="0" y="0" width="64" height="64" rx="14" fill="#8b2500"/>
+
+  <!-- 圆徽 -->
+  <circle cx="32" cy="32" r="22" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.9"/>
+
+  <!-- "见" 字 - 极简线条 -->
+  <line x1="22" y1="22" x2="42" y2="22" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-opacity="0.95"/>
+  <line x1="32" y1="22" x2="32" y2="42" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-opacity="0.95"/>
+  <line x1="22" y1="32" x2="38" y2="32" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-opacity="0.5"/>
+
+  <!-- 底部小阳线 -->
+  <line x1="41" y1="40" x2="41" y2="47" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.35"/>
+  <line x1="40" y1="47" x2="42" y2="47" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.35"/>
+</svg>

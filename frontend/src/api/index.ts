@@ -4,6 +4,7 @@ export interface NewsItem {
   id: number; title: string; summary: string | null
   source: { code: string; rank: string }
   news_type: string | null; published_at: string | null; url: string | null
+  market_insight?: string
   top_companies: CompanyImpact[]
   impact_count: number
 }
@@ -29,7 +30,7 @@ export interface CompanyDetail {
 export interface DailySummary {
   date: string; total_news: number; total_scores: number; total_companies: number
   positive: number; negative: number; avg_score: number; sentiment_label: string
-  top_news: Array<{ id: number; title: string; source_code: string; source_rank: string; published_at: string | null; impact_count: number; total_power: number }>
+  top_news: Array<{ id: number; title: string; source_code: string; source_rank: string; published_at: string | null; url: string; market_insight?: string; impact_count: number; total_power: number }>
   top_companies: Array<{ code: string; short_name: string; industry: string; hit_count: number; total_impact: number; positive: number; negative: number }>
 }
 

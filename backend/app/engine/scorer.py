@@ -96,11 +96,12 @@ class ScoringEngine:
 
         messages = [
             {"role": "system", "content": (
-                "你是一个A股新闻分析专家。分析以下新闻，输出JSON格式：\n"
+                "你是一个A股市场分析专家。分析以下新闻，输出JSON格式：\n"
                 "{\n"
                 '  "news_type": "policy|earnings|supply|lawsuit|industry|hr|rumor",\n'
                 '  "sentiment": "positive|negative|neutral",\n'
-                '  "summary": "一句话总结(20字以内)"\n'
+                '  "summary": "一句话总结(20字以内)",\n'
+                '  "market_insight": "市场影响分析(50字以内)。说明：谁受益/受损、是否有A股公司直接参与。如果没有A股公司直接参与，明确说明；如果有港股/美股等其他市场关联方也可提及。如果只是泛行业消息，从行业角度分析影响。"\n'
                 "}"
             )},
             {"role": "user", "content": text_input},
@@ -119,10 +120,11 @@ class ScoringEngine:
                 "news_type": data.get("news_type", "industry"),
                 "sentiment": data.get("sentiment", "neutral"),
                 "summary": data.get("summary", title[:20]),
+                "market_insight": data.get("market_insight", ""),
             }
         except Exception as e:
             logger.warning(f"新闻解析失败: {e}")
-            return {"news_type": "industry", "sentiment": "neutral", "summary": title[:20]}
+            return {"news_type": "industry", "sentiment": "neutral", "summary": title[:20], "market_insight": ""}
 
     async def _score_companies(
         self,
@@ -202,26 +204,37 @@ class ScoringEngine:
 
         # 1. 匹配相关公司
         matched = await self.matcher.match(f"{title} {content}", db)
+
+        # 1b. 扩展同行业竞对
+        try:
+            matched = await self.matcher.expand_with_competitors(matched, db, max_per_industry=3)
+        except Exception as e:
+            logger.warning(f"  新闻 #{news_id}: 竞对扩展失败: {e}")
+
+        # 2. AI解析（市场洞察 + 摘要）
+        parsed = await self._parse_news(title, content)
+        market_insight = parsed.get("market_insight", "")
+
         if not matched:
             logger.info(f"  新闻 #{news_id}: 未匹配到公司，跳过")
-            # 标记为已评分（虽然没匹配到公司）
+            # 仍然保存 market_insight
             await db.execute(
-                text("UPDATE news SET is_scored = TRUE WHERE id = :nid"),
-                {"nid": news_id},
+                text("UPDATE news SET is_scored = TRUE, market_insight = :mi WHERE id = :nid"),
+                {"mi": market_insight[:500], "nid": news_id},
             )
             return 0
 
-        # 2. AI评分
+        # 3. AI评分
         scores = await self._score_companies(title, content, "industry", matched)
         if not scores:
             logger.info(f"  新闻 #{news_id}: AI评分返回空")
             await db.execute(
-                text("UPDATE news SET is_scored = TRUE WHERE id = :nid"),
-                {"nid": news_id},
+                text("UPDATE news SET is_scored = TRUE, market_insight = :mi WHERE id = :nid"),
+                {"mi": market_insight[:500], "nid": news_id},
             )
             return 0
 
-        # 3. 入库
+        # 4. 入库
         now = datetime.now(timezone.utc)
         saved = 0
         for s in scores:
@@ -267,10 +280,10 @@ class ScoringEngine:
             )
             saved += 1
 
-        # 标记新闻已评分
+        # 标记新闻已评分（保存 market_insight）
         await db.execute(
-            text("UPDATE news SET is_scored = TRUE, news_type = :ntype WHERE id = :nid"),
-            {"ntype": "industry", "nid": news_id},
+            text("UPDATE news SET is_scored = TRUE, news_type = :ntype, market_insight = :mi WHERE id = :nid"),
+            {"ntype": "industry", "nid": news_id, "mi": market_insight[:500]},
         )
 
         logger.info(f"  ✅ 新闻 #{news_id}: 匹配 {len(matched)} 家, 评分 {saved} 家")

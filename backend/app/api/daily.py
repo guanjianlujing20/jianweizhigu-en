@@ -61,13 +61,13 @@ def get_daily_summary(db: Session = Depends(get_db)):
     top_news = db.execute(
         text("""
             SELECT n.id, n.title, n.source_code, n.source_rank,
-                   n.published_at,
+                   n.published_at, n.url, n.market_insight,
                    COUNT(s.id) as impact_count,
                    SUM(ABS(s.score)) as total_power
             FROM news n
             JOIN scores s ON s.news_id = n.id
             WHERE n.collected_at::date = :today
-            GROUP BY n.id, n.title, n.source_code, n.source_rank, n.published_at
+            GROUP BY n.id, n.title, n.source_code, n.source_rank, n.published_at, n.url, n.market_insight
             ORDER BY SUM(ABS(s.score)) DESC
             LIMIT 10
         """),
@@ -90,7 +90,9 @@ def get_daily_summary(db: Session = Depends(get_db)):
             {
                 "id": n[0], "title": n[1], "source_code": n[2], "source_rank": n[3],
                 "published_at": str(n[4]) if n[4] else None,
-                "impact_count": n[5], "total_power": round(float(n[6]), 2),
+                "url": n[5] or "",
+                "market_insight": n[6] or "",
+                "impact_count": n[7], "total_power": round(float(n[8]), 2),
             }
             for n in top_news
         ],

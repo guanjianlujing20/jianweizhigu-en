@@ -21,8 +21,8 @@
   --color-brand-hover: #4f5bc9;
 
   /* Status */
-  --color-positive: #059669;
-  --color-negative: #dc2626;
+  --color-positive: #dc2626;
+  --color-negative: #059669;
   --color-warning: #d97706;
 
   /* Borders */
@@ -36,18 +36,24 @@
   --radius-lg: 0.75rem;
   --radius-xl: 1rem;
 
-  /* Font */
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+	/* Font */
+  --font-sans: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', 'Noto Sans CJK SC', 'WenQuanYi Micro Hei', 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'STSong', 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', 'SimSong', serif;
+  --font-mono: ui-monospace, 'JetBrains Mono', 'SF Mono', 'Source Han Mono SC', 'Noto Sans Mono CJK SC', monospace;
 }
 
 body {
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
-  font-family: var(--font-sans);
+  font-family: var(--font-serif);
   font-feature-settings: "cv01", "ss03";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* UI elements use sans-serif for clarity */
+nav, .card, .score-badge, .sidebar-brand, button, input, select, textarea {
+  font-family: var(--font-sans);
 }
 
 .card {
@@ -64,3 +70,31 @@ body {
 
 .score-positive { color: var(--color-positive); }
 .score-negative { color: var(--color-negative); }
+
+/* === Animations === */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeInUp 0.35s ease both;
+}
+
+/* Stagger delays */
+.delay-1  { animation-delay: 0.02s; }
+.delay-2  { animation-delay: 0.04s; }
+.delay-3  { animation-delay: 0.06s; }
+.delay-4  { animation-delay: 0.08s; }
+.delay-5  { animation-delay: 0.10s; }
+.delay-6  { animation-delay: 0.12s; }
+.delay-7  { animation-delay: 0.14s; }
+.delay-8  { animation-delay: 0.16s; }
+.delay-9  { animation-delay: 0.18s; }
+.delay-10 { animation-delay: 0.20s; }

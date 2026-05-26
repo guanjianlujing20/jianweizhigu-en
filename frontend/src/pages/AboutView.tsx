@@ -1,13 +1,18 @@
 import { Card } from '@/components/ui/card'
+import Logo from '@/components/Logo'
 
 export default function AboutView() {
   return (
     <div className="max-w-none mx-auto px-6 md:px-8 py-5">
       <h2 className="text-lg font-[510] mb-1" style={{ color: '#111' }}>关于</h2>
-      <p className="text-xs mb-6" style={{ color: '#9ca3af' }}>见微知股 — 新闻冲击波量化系统</p>
+      <p className="text-xs mb-6" style={{ color: '#9ca3af' }}>
+        <Logo /> — 新闻冲击波量化系统
+      </p>
 
       <Card className="mb-3">
-        <p className="text-sm font-[510] mb-2" style={{ color: '#111' }}>见微知股</p>
+        <p className="text-sm font-[510] mb-2" style={{ color: '#111' }}>
+          <Logo />
+        </p>
         <p className="text-xs leading-relaxed" style={{ color: '#6b7280' }}>
           一条新闻，一颗炸弹；5000家公司，实时量化每一颗炸弹的冲击波。
         </p>
