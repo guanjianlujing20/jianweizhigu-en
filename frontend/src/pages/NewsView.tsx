@@ -103,14 +103,8 @@ export default function NewsView() {
       .finally(() => setLoading(false))
   }, [])
 
-  // Source groups by display name
-  const sourceGroups = new Map<string, string[]>()
-  items.forEach(item => {
-    const name = SOURCE_NAMES[item.source.code] || item.source.code
-    if (!sourceGroups.has(name)) sourceGroups.set(name, [])
-    sourceGroups.get(name)!.push(item.source.code)
-  })
-  const sourceOptions = Array.from(sourceGroups.keys())
+  // All available sources (not just from current items)
+  const sourceOptions = Object.values(SOURCE_NAMES)
 
   // Filter by source display name, then by score threshold
   const sourceFiltered = !sourceName
