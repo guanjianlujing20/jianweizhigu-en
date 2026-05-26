@@ -225,7 +225,7 @@ export default function NewsView() {
         </div>
 
         {/* Score threshold slider */}
-        <div className="flex items-center gap-2 ml-auto mr-48">
+        <div className="flex items-center gap-2">
           <div
             ref={trackRef}
             className="relative w-36 h-5 cursor-pointer select-none"
