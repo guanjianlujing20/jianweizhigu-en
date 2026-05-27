@@ -18,6 +18,25 @@ from app.engine.matcher import CompanyMatcher
 
 logger = logging.getLogger(__name__)
 
+# 纯盘面回顾/马后炮新闻 — 只描述当前盘面涨跌，无新增信息量，对股市无影响
+_MARKET_RECAP_PATTERNS = [
+    "整点回顾", "盘后回顾", "收盘回顾", "午间回顾",
+    "午评", "收评", "盘面速递", "盘面综述",
+    "A股收", "A股午", "早盘回顾",
+    "X股收盘", "X股午盘",
+]
+
+
+def _is_market_recap(title: str, content: str) -> bool:
+    """检测是否为纯盘面回顾类新闻（马后炮，无影响）"""
+    text = (title + " " + (content or "")[:200])
+    for p in _MARKET_RECAP_PATTERNS:
+        if p in text:
+            # 进一步确认：内容主要是描述涨跌幅数字
+            if any(kw in text for kw in ["跌超", "涨超", "翻绿", "翻红", "震荡", "下行"]):
+                return True
+    return False
+
 # Few-shot 示例
 FEW_SHOT_EXAMPLES = [
     {
@@ -151,9 +170,10 @@ class ScoringEngine:
                 "评分规则：\n"
                 "- +1.0: 重大利好\n"
                 "- +0.5: 一般利好\n"
-                "- 0.0: 无明显影响\n"
+                "- 0.0: 无明显影响（包括纯盘面回顾/行情播报/整点回顾等马后炮新闻）\n"
                 "- -0.5: 一般利空\n"
                 "- -1.0: 重大利空\n"
+                "重要：如果新闻只是描述当前盘面涨跌（如\"X股跌超1%\"、\"板块震荡\"等），没有新的事件或政策信息，全部评0.0。\n"
                 "输出格式：{\"impacts\": [{\"code\": \"300750\", \"score\": -0.85, \"reason\": \"原因\", \"is_direct\": true}]}"
             )},
         ]
@@ -201,6 +221,15 @@ class ScoringEngine:
             return 0
 
         await self._ensure_client()
+
+        # 0. 检测盘面回顾类新闻（马后炮，直接跳过评分）
+        if _is_market_recap(title, content):
+            logger.info(f"  ⏭️ 新闻 #{news_id}: 盘面回顾/马后炮，跳过评分")
+            await db.execute(
+                text("UPDATE news SET is_scored = TRUE WHERE id = :nid"),
+                {"nid": news_id},
+            )
+            return 0
 
         # 1. 匹配相关公司
         matched = await self.matcher.match(f"{title} {content}", db)
