@@ -9,6 +9,8 @@ interface Props {
   companies: CompanyImpact[]
 }
 
+const CX = 350, CY = 280
+
 export default function BlastChainModal({ open, onClose, title, companies }: Props) {
   const overlayRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -16,17 +18,6 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
   const tipRef = useRef<HTMLDivElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
   const tlRef = useRef<gsap.core.Timeline | null>(null)
-
-  // hold mutable refs so drag handlers see latest values
-  const CXRef = useRef(0)
-  const CYRef = useRef(0)
-  const positionedRef = useRef<(CompanyImpact & { x: number; y: number; angle: number })[]>([])
-  const drawnLinesRef = useRef<{ line: SVGLineElement; x2: number; y2: number }[]>([])
-  const edgeLabelsRef = useRef<HTMLDivElement[]>([])
-  const nodeElsRef = useRef<HTMLDivElement[]>([])
-  const relLineElsRef = useRef<SVGLineElement[]>([])
-  const relLabelsRef = useRef<HTMLDivElement[]>([])
-  const relsRef = useRef<{ from: number; to: number; label: string; color: string }[]>([])
 
   useEffect(() => {
     if (!open || !svgRef.current || !innerRef.current) return
@@ -36,19 +27,18 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
     const h = inner.clientHeight
     const CX = w / 2
     const CY = h / 2
-    CXRef.current = CX
-    CYRef.current = CY
     const maxR = Math.min(w, h) / 2 - 80
     const innerR = maxR * 0.5
     const outerR = maxR * 0.75
 
     const svg = svgRef.current!
+    const tip = tipRef.current!
     const box = inner
 
     // clear previous
     svg.innerHTML = ''
     const existingNodes = box.querySelectorAll('.blast-node')
-    const existingLabels = box.querySelectorAll('.blast-eline, .blast-rlabel')
+    const existingLabels = box.querySelectorAll('.blast-eline, .blast-rlabel, .blast-rline')
     existingNodes.forEach((el: Element) => el.remove())
     existingLabels.forEach((el: Element) => el.remove())
     centerRef.current!.style.opacity = '0'
@@ -60,6 +50,7 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
 
     const innerCos = companies.filter(c => c.is_direct)
     const outerCos = companies.filter(c => !c.is_direct)
+    const sorted = [...innerCos, ...outerCos]
 
     let innerIdx = 0, outerIdx = 0
     const positioned = companies.map(c => {
@@ -70,7 +61,9 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
       const r = isIn ? innerR : outerR
       return { ...c, x: CX + r * Math.cos(angle), y: CY + r * Math.sin(angle), angle }
     })
-    positionedRef.current = positioned
+
+    const byId: Record<string, typeof positioned[0]> = {}
+    positioned.forEach(c => { byId[c.code] = c })
 
     // ── SVG lines ──
     const ns = 'http://www.w3.org/2000/svg'
@@ -84,7 +77,6 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
         }
       }
     }
-    relsRef.current = rels
 
     const drawnLines: { line: SVGLineElement; x2: number; y2: number }[] = []
     const edgeLabels: HTMLDivElement[] = []
@@ -108,28 +100,26 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
 
       drawnLines.push({ line, x2: c.x, y2: c.y })
 
-      // edge label at midpoint
+      // edge label
       const lbl = document.createElement('div')
       lbl.className = 'blast-eline'
       const reason = c.reason?.slice(0, 4) || ''
       lbl.textContent = reason
-      const mx = (CX + c.x) / 2
-      const my = (CY + c.y) / 2
-      lbl.style.cssText = `position:absolute;z-index:15;font-size:10px;color:${color};white-space:nowrap;pointer-events:none;opacity:0;left:${mx - reason.length * 3.5}px;top:${my - 7}px;`
+      lbl.style.cssText = `position:absolute;z-index:15;font-size:10px;color:${color};white-space:nowrap;pointer-events:none;opacity:0;`
       box.appendChild(lbl)
       edgeLabels.push(lbl)
 
       // tooltip
       line.addEventListener('mouseenter', () => {
-        tipRef.current!.textContent = c.reason || ''
-        tipRef.current!.style.opacity = '1'
+        tip.textContent = c.reason || ''
+        tip.style.opacity = '1'
       })
       line.addEventListener('mousemove', (e: MouseEvent) => {
         const rect = box.getBoundingClientRect()
-        tipRef.current!.style.left = (e.clientX - rect.left + 12) + 'px'
-        tipRef.current!.style.top = (e.clientY - rect.top - 10) + 'px'
+        tip.style.left = (e.clientX - rect.left + 12) + 'px'
+        tip.style.top = (e.clientY - rect.top - 10) + 'px'
       })
-      line.addEventListener('mouseleave', () => { tipRef.current!.style.opacity = '0' })
+      line.addEventListener('mouseleave', () => { tip.style.opacity = '0' })
     })
 
     // relation lines
@@ -151,7 +141,7 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
       const lbl = document.createElement('div')
       lbl.className = 'blast-rlabel'
       lbl.textContent = r.label
-      lbl.style.cssText = `position:absolute;z-index:15;font-size:9px;color:${r.color};pointer-events:none;opacity:0;left:${(a.x + b.x) / 2 - 14}px;top:${(a.y + b.y) / 2 - 8}px;`
+      lbl.style.cssText = `position:absolute;z-index:15;font-size:9px;color:${r.color};pointer-events:none;opacity:0;`
       box.appendChild(lbl)
       relLabels.push(lbl)
     })
@@ -161,13 +151,12 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
     positioned.forEach(c => {
       const score = c.score ?? 0
       const color = score > 0 ? '#dc2626' : '#059669'
-      const sign = score > 0 ? '+' : ''
-      const r = c.is_direct ? 28 : 28  // same size for both
       const el = document.createElement('div')
       el.className = 'blast-node'
-      el.style.cssText = `position:absolute;z-index:10;opacity:0;cursor:grab;left:${c.x - r}px;top:${c.y - r}px;user-select:none;`
+      el.style.cssText = `position:absolute;z-index:10;opacity:0;cursor:grab;left:${c.x - 28}px;top:${c.y - 28}px;`
+      const sign = score > 0 ? '+' : ''
       el.innerHTML = `
-        <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:#fff;border-radius:0;pointer-events:none;">
+        <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:#fff;border-radius:0;">
           <div style="width:32px;height:32px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex-shrink:0;">${sign}${Math.abs(score).toFixed(1)}</div>
           <div><div style="font-size:12px;font-weight:600;color:#1f2937;">${c.short_name}</div></div>
         </div>`
@@ -177,162 +166,9 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
 
     // ── center node ──
     if (centerRef.current) {
-      centerRef.current.style.left = (CX - 50) + 'px'
-      centerRef.current.style.top = (CY - 50) + 'px'
-      centerRef.current.style.cursor = 'grab'
-      centerRef.current.style.pointerEvents = 'auto'
+      centerRef.current.style.left = (CX - 24) + 'px'
+      centerRef.current.style.top = (CY - 24) + 'px'
       centerRef.current.querySelector('.blast-ripple')?.classList.remove('animating')
-    }
-
-    // ── save refs for drag ──
-    drawnLinesRef.current = drawnLines
-    edgeLabelsRef.current = edgeLabels
-    nodeElsRef.current = nodeEls
-    relLineElsRef.current = relLineEls
-    relLabelsRef.current = relLabels
-
-    // ── drag: company nodes ──
-    nodeEls.forEach((el, idx) => {
-      el.addEventListener('pointerdown', (e) => {
-        e.preventDefault()
-        el.setPointerCapture(e.pointerId)
-        el.style.cursor = 'grabbing'
-
-        const rect = box.getBoundingClientRect()
-        const startX = e.clientX
-        const startY = e.clientY
-        const origLeft = parseFloat(el.style.left)
-        const origTop = parseFloat(el.style.top)
-
-        function onMove(ev: PointerEvent) {
-          const dx = ev.clientX - startX
-          const dy = ev.clientY - startY
-          const newLeft = origLeft + dx
-          const newTop = origTop + dy
-
-          el.style.left = newLeft + 'px'
-          el.style.top = newTop + 'px'
-
-          // circle center of this node
-          const nodeR = 28
-          const ncx = newLeft + nodeR
-          const ncy = newTop + nodeR
-
-          // update main line
-          const dl = drawnLinesRef.current[idx]
-          if (dl) {
-            dl.line.setAttribute('x2', String(ncx))
-            dl.line.setAttribute('y2', String(ncy))
-          }
-
-          // update edge label
-          if (edgeLabelsRef.current[idx]) {
-            const cx = CXRef.current
-            const cy = CYRef.current
-            const emx = (cx + ncx) / 2
-            const emy = (cy + ncy) / 2
-            const lbl = edgeLabelsRef.current[idx]
-            lbl.style.left = (emx - lbl.textContent!.length * 3.5) + 'px'
-            lbl.style.top = (emy - 7) + 'px'
-          }
-
-          // update relationship lines
-          relsRef.current.forEach((r, ri) => {
-            if (r.from !== idx && r.to !== idx) return
-            const otherIdx = r.from === idx ? r.to : r.from
-            const otherEl = nodeElsRef.current[otherIdx]
-            if (!otherEl) return
-
-            const otherLeft = parseFloat(otherEl.style.left)
-            const otherTop = parseFloat(otherEl.style.top)
-            const otherCx = otherLeft + 28
-            const otherCy = otherTop + 28
-
-            const lx = r.from === idx ? ncx : otherCx
-            const ly = r.from === idx ? ncy : otherCy
-            const rx = r.from === idx ? otherCx : ncx
-            const ry = r.from === idx ? otherCy : ncy
-
-            const rl = relLineElsRef.current[ri]
-            if (rl) {
-              rl.setAttribute('x1', String(lx))
-              rl.setAttribute('y1', String(ly))
-              rl.setAttribute('x2', String(rx))
-              rl.setAttribute('y2', String(ry))
-            }
-
-            const rlb = relLabelsRef.current[ri]
-            if (rlb) {
-              rlb.style.left = ((lx + rx) / 2 - 14) + 'px'
-              rlb.style.top = ((ly + ry) / 2 - 8) + 'px'
-            }
-          })
-        }
-
-        function onUp() {
-          el.removeEventListener('pointermove', onMove)
-          el.removeEventListener('pointerup', onUp)
-          el.style.cursor = 'grab'
-        }
-
-        el.addEventListener('pointermove', onMove)
-        el.addEventListener('pointerup', onUp)
-      })
-    })
-
-    // ── drag: center node ──
-    if (centerRef.current) {
-      centerRef.current.addEventListener('pointerdown', (e) => {
-        e.preventDefault()
-        centerRef.current!.setPointerCapture(e.pointerId)
-        centerRef.current!.style.cursor = 'grabbing'
-
-        const startX = e.clientX
-        const startY = e.clientY
-        const origCX = CXRef.current
-        const origCY = CYRef.current
-
-        function onMove(ev: PointerEvent) {
-          const cx = origCX + (ev.clientX - startX)
-          const cy = origCY + (ev.clientY - startY)
-          CXRef.current = cx
-          CYRef.current = cy
-
-          centerRef.current!.style.left = (cx - 50) + 'px'
-          centerRef.current!.style.top = (cy - 50) + 'px'
-
-          // update all main lines
-          nodeElsRef.current.forEach((nel, idx) => {
-            const dl = drawnLinesRef.current[idx]
-            if (!dl) return
-            dl.line.setAttribute('x1', String(cx))
-            dl.line.setAttribute('y1', String(cy))
-
-            const nLeft = parseFloat(nel.style.left)
-            const nTop = parseFloat(nel.style.top)
-            const ncx = nLeft + 28
-            const ncy = nTop + 28
-
-            // edge label
-            if (edgeLabelsRef.current[idx]) {
-              const lbl = edgeLabelsRef.current[idx]
-              const emx = (cx + ncx) / 2
-              const emy = (cy + ncy) / 2
-              lbl.style.left = (emx - lbl.textContent!.length * 3.5) + 'px'
-              lbl.style.top = (emy - 7) + 'px'
-            }
-          })
-        }
-
-        function onUp() {
-          centerRef.current!.removeEventListener('pointermove', onMove)
-          centerRef.current!.removeEventListener('pointerup', onUp)
-          centerRef.current!.style.cursor = 'grab'
-        }
-
-        centerRef.current!.addEventListener('pointermove', onMove)
-        centerRef.current!.addEventListener('pointerup', onUp)
-      })
     }
 
     // ── GSAP animation ──
@@ -403,7 +239,7 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
       onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}
       tabIndex={0}
     >
-      <div ref={innerRef} style={{
+      <div style={{
         position: 'relative', width: '90vw', maxWidth: 780,
         height: '90vh', maxHeight: 620,
         background: '#fff', borderRadius: 16, overflow: 'hidden',
@@ -469,7 +305,7 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
           pointerEvents: 'none', zIndex: 1,
         }}></div>
 
-        {/* center node — bomb with news text */}
+        {/* center node */}
         <div
           ref={centerRef}
           style={{
@@ -478,36 +314,28 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
           }}
         >
           <div style={{
-            width: 100, height: 100, borderRadius: '50%',
-            background: 'radial-gradient(circle at 35% 35%, #e74c3c, #c0392b)',
+            width: 48, height: 48, borderRadius: '50%',
+            background: 'radial-gradient(circle at 35% 35%, #5a5a6e, #2d2d3f)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             margin: '0 auto', position: 'relative',
-            boxShadow: '0 4px 24px rgba(231,76,60,0.3), inset 0 -3px 8px rgba(0,0,0,0.25)',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.15), inset 0 -2px 6px rgba(0,0,0,0.2)',
           }}>
             <div className="blast-ripple" style={{
               position: 'absolute', inset: -4, borderRadius: '50%',
-              border: '2px solid rgba(231,76,60,0.2)', pointerEvents: 'none',
+              border: '2px solid rgba(100,140,200,0.15)', pointerEvents: 'none',
             }}></div>
             <div className="blast-ripple" style={{
-              position: 'absolute', inset: -14, borderRadius: '50%',
-              border: '1.5px solid rgba(231,76,60,0.2)', pointerEvents: 'none',
+              position: 'absolute', inset: -12, borderRadius: '50%',
+              border: '1.5px solid rgba(100,140,200,0.15)', pointerEvents: 'none',
             }}></div>
             <div className="blast-ripple" style={{
-              position: 'absolute', inset: -26, borderRadius: '50%',
-              border: '1px solid rgba(231,76,60,0.2)', pointerEvents: 'none',
+              position: 'absolute', inset: -22, borderRadius: '50%',
+              border: '1px solid rgba(100,140,200,0.15)', pointerEvents: 'none',
             }}></div>
-            <div className="blast-ripple" style={{
-              position: 'absolute', inset: -40, borderRadius: '50%',
-              border: '0.8px solid rgba(231,76,60,0.2)', pointerEvents: 'none',
-            }}></div>
-            <span style={{
-              color: '#fff', fontSize: 13, fontWeight: 700,
-              lineHeight: 1.3, textAlign: 'center',
-              maxWidth: 88, wordBreak: 'break-all',
-              userSelect: 'none',
-            }}>
-              {title.length > 8 ? title.slice(0, 8) + '…' : title}
-            </span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="1.5">
+              <circle cx="12" cy="12" r="4" fill="rgba(255,255,255,0.08)"/>
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+            </svg>
           </div>
         </div>
 
@@ -525,7 +353,6 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
         }
         .blast-ripple.animating:nth-child(2) { animation-delay: 0.15s; }
         .blast-ripple.animating:nth-child(3) { animation-delay: 0.35s; }
-        .blast-ripple.animating:nth-child(4) { animation-delay: 0.55s; }
         @keyframes blastExpand {
           0%   { transform: scale(0.5); opacity: 0.5; }
           100% { transform: scale(1); opacity: 0; }
