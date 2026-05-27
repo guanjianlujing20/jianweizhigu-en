@@ -4,6 +4,12 @@ import { api, CompanyDetail } from '@/api'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 
+function getExchangeUrl(code: string): string {
+  if (/^6/.test(code)) return `https://www.sse.com.cn/assortment/stock/list/info/company/index.shtml?COMPANY_CODE=${code}`
+  if (/^0|^3/.test(code)) return `https://www.szse.cn/certificate/individual/index.html?code=${code}`
+  return ''
+}
+
 function ImpactBar({ score }: { score: number }) {
   const width = Math.abs(score) * 50
   return (
@@ -55,6 +61,13 @@ export default function Company() {
         <h1 className="text-2xl font-[510]" style={{ color: '#111' }}>{company.short_name}</h1>
         <div className="flex items-center justify-center gap-2 mt-1.5">
           <Badge variant="outline" className="text-[10px]">{company.code}</Badge>
+          {getExchangeUrl(company.code) && (
+            <a href={getExchangeUrl(company.code)} target="_blank" rel="noopener noreferrer"
+              className="text-[10px] no-underline hover:opacity-70 transition-opacity"
+              style={{ color: '#5e6ad2' }}>
+              交易所公示 →
+            </a>
+          )}
           <span className="text-xs" style={{ color: '#9ca3af' }}>{company.industry}</span>
         </div>
         <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full" style={{
