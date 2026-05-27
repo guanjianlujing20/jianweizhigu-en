@@ -172,8 +172,6 @@ const rllbRef = useRef<HTMLDivElement[]>([])
         ev.stopPropagation()
         const boxEl = innerRef.current
         if (!boxEl) return
-        el.setPointerCapture(ev.pointerId)
-        const rect = boxEl.getBoundingClientRect()
         const startX = ev.clientX
         const startY = ev.clientY
         const idx = nodeEls.length
@@ -181,7 +179,9 @@ const rllbRef = useRef<HTMLDivElement[]>([])
         if (!orig) return
         const origX = orig.x
         const origY = orig.y
+        let moved = false
         const onMove = (me: PointerEvent) => {
+          moved = true
           const dx = me.clientX - startX
           const dy = me.clientY - startY
           const nx = origX + dx
@@ -226,12 +226,11 @@ const rllbRef = useRef<HTMLDivElement[]>([])
           })
         }
         const onUp = () => {
-          el.releasePointerCapture(ev.pointerId)
           document.removeEventListener('pointermove', onMove)
           document.removeEventListener('pointerup', onUp)
         }
         document.addEventListener('pointermove', onMove)
-        document.addEventListener('pointerup', onUp)
+        document.addEventListener('pointerup', onUp, { once: true })
       })
       box.appendChild(el)
       nodeEls.push(el)
