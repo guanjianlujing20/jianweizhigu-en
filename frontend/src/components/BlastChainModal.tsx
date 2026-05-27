@@ -239,7 +239,7 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
       onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}
       tabIndex={0}
     >
-      <div style={{
+      <div ref={innerRef} style={{
         position: 'relative', width: '90vw', maxWidth: 780,
         height: '90vh', maxHeight: 620,
         background: '#fff', borderRadius: 16, overflow: 'hidden',
