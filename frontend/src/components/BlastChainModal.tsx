@@ -337,6 +337,17 @@ export default function BlastChainModal({ open, onClose, title, companies }: Pro
               <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
             </svg>
           </div>
+          <div style={{
+            marginTop: 6,
+            fontSize: 12,
+            color: '#555',
+            fontWeight: 500,
+            maxWidth: 120,
+            lineHeight: 1.3,
+            textAlign: 'center',
+          }}>
+            {title.length > 10 ? title.slice(0, 10) + '…' : title}
+          </div>
         </div>
 
         {/* tooltip */}
