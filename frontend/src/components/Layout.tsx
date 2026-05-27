@@ -3,7 +3,7 @@ import Logo from './Logo'
 
 const navItems = [
   { path: '/', label: '新闻', desc: '新闻视角' },
-  { path: '/market', label: '市场', desc: '股票视角' },
+  { path: '/market', label: '市场', desc: '公司视角' },
   { path: '/daily', label: '日报', desc: '每日综述' },
   { path: '/about', label: '关于', desc: '关于见微知股' },
   { path: '/feedback', label: '反馈', desc: '意见与建议' },
