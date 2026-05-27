@@ -4,16 +4,16 @@ import { api, CompanyBrief } from '@/api'
 import { Card } from '@/components/ui/card'
 
 function getExchange(code: string): string {
-  if (/^[468]/.test(code)) return '北交所'
-  if (/^0|^3/.test(code)) return '深交所'
   if (/^6/.test(code)) return '上交所'
+  if (/^0|^3/.test(code)) return '深交所'
+  if (/^[48]/.test(code)) return '北交所'
   return ''
 }
 
 function getBoard(code: string, market?: string): string {
   if (market?.includes('创业板') || code.startsWith('300')) return '创业板'
   if (market?.includes('科创板') || code.startsWith('688')) return '科创板'
-  if (market?.includes('北交所') || /^[468]/.test(code)) return '北交所'
+  if (market?.includes('北交所') || /^[48]/.test(code)) return '北交所'
   return '主板'
 }
 
