@@ -167,6 +167,7 @@ const rllbRef = useRef<HTMLDivElement[]>([])
           <div style="width:32px;height:32px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex-shrink:0;">${sign}${Math.abs(score).toFixed(1)}</div>
           <div><div style="font-size:12px;font-weight:600;color:#1f2937;">${c.short_name}</div></div>
         </div>`
+      const nodeIdx = nodeEls.length
       el.addEventListener('pointerdown', (ev: PointerEvent) => {
         ev.preventDefault()
         ev.stopPropagation()
@@ -174,7 +175,7 @@ const rllbRef = useRef<HTMLDivElement[]>([])
         if (!boxEl) return
         const startX = ev.clientX
         const startY = ev.clientY
-        const idx = nodeEls.length
+        const idx = nodeIdx
         const orig = posRef.current[idx]
         if (!orig) return
         const origX = orig.x
