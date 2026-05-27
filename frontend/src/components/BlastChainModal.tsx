@@ -25,6 +25,7 @@ const nodeElsRef = useRef<HTMLDivElement[]>([])
 const relsRef = useRef<{ from: number; to: number }[]>([])
 const rllnRef = useRef<SVGLineElement[]>([])
 const rllbRef = useRef<HTMLDivElement[]>([])
+const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
 
   useEffect(() => {
     if (!open || !svgRef.current || !innerRef.current) return
@@ -248,9 +249,61 @@ const rllbRef = useRef<HTMLDivElement[]>([])
 
     // ── center node ──
     if (centerRef.current) {
+      centerPosRef.current.x = CX
+      centerPosRef.current.y = CY
       centerRef.current.style.left = (CX - 24) + 'px'
       centerRef.current.style.top = (CY - 24) + 'px'
       centerRef.current.querySelector('.blast-ripple')?.classList.remove('animating')
+
+      // center node drag
+      const centerDragEl = centerRef.current
+      centerDragEl.addEventListener('pointerdown', (ev: PointerEvent) => {
+        ev.preventDefault()
+        ev.stopPropagation()
+        const boxEl = innerRef.current
+        if (!boxEl) return
+        const startX = ev.clientX
+        const startY = ev.clientY
+        const origX = centerPosRef.current.x
+        const origY = centerPosRef.current.y
+        const swEls = boxEl.querySelectorAll('.blast-sw')
+        const onMove = (me: PointerEvent) => {
+          const dx = me.clientX - startX
+          const dy = me.clientY - startY
+          const nx = origX + dx
+          const ny = origY + dy
+          centerPosRef.current.x = nx
+          centerPosRef.current.y = ny
+          centerDragEl.style.left = (nx - 24) + 'px'
+          centerDragEl.style.top = (ny - 24) + 'px'
+          // update all main lines x1/y1
+          drawRef.current.forEach(d => {
+            d.line.setAttribute('x1', String(nx))
+            d.line.setAttribute('y1', String(ny))
+          })
+          // update all edge labels
+          elblRef.current.forEach((lbl, i) => {
+            const c = posRef.current[i]
+            if (c && lbl) {
+              lbl.style.left = ((nx + c.x) / 2) + 'px'
+              lbl.style.top = ((ny + c.y) / 2) + 'px'
+            }
+          })
+          // update shockwave rings
+          swEls.forEach((sw: Element) => {
+            const swEl = sw as HTMLElement
+            swEl.style.transform = 'none'
+            swEl.style.left = (nx - swEl.offsetWidth / 2) + 'px'
+            swEl.style.top = (ny - swEl.offsetHeight / 2) + 'px'
+          })
+        }
+        const onUp = () => {
+          document.removeEventListener('pointermove', onMove)
+          document.removeEventListener('pointerup', onUp)
+        }
+        document.addEventListener('pointermove', onMove)
+        document.addEventListener('pointerup', onUp, { once: true })
+      })
     }
 
     // ── GSAP animation ──
@@ -391,7 +444,7 @@ const rllbRef = useRef<HTMLDivElement[]>([])
         <div
           ref={centerRef}
           style={{
-            position: 'absolute', zIndex: 20, pointerEvents: 'none',
+            position: 'absolute', zIndex: 20, cursor: 'grab',
             textAlign: 'center', opacity: 0,
           }}
         >
