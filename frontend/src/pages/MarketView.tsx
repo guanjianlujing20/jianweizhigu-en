@@ -3,6 +3,20 @@ import { Link } from 'react-router-dom'
 import { api, CompanyBrief } from '@/api'
 import { Card } from '@/components/ui/card'
 
+function getExchange(code: string): string {
+  if (/^[468]/.test(code)) return '北交所'
+  if (/^0|^3/.test(code)) return '深交所'
+  if (/^6/.test(code)) return '上交所'
+  return ''
+}
+
+function getBoard(code: string, market?: string): string {
+  if (market?.includes('创业板') || code.startsWith('300')) return '创业板'
+  if (market?.includes('科创板') || code.startsWith('688')) return '科创板'
+  if (market?.includes('北交所') || /^[468]/.test(code)) return '北交所'
+  return '主板'
+}
+
 export default function MarketView() {
   const [companies, setCompanies] = useState<CompanyBrief[]>([])
   const [loading, setLoading] = useState(true)
@@ -50,7 +64,7 @@ export default function MarketView() {
                 <p className="text-[11px] truncate mt-0.5" style={{ color: '#9ca3af' }}>{c.industry}</p>
               </div>
               <span className="text-[10px] px-2 py-1 rounded shrink-0" style={{ background: '#f3f4f6', color: '#6b7280' }}>
-                {c.market?.includes('创业板') ? '创业板' : c.market?.includes('科创板') ? '科创板' : c.market?.includes('北交所') ? '北交所' : '主板'}
+                {getExchange(c.code)} {getBoard(c.code, c.market)}
               </span>
             </Card>
           </Link>
