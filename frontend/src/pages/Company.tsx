@@ -82,19 +82,6 @@ export default function Company() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-3 gap-2 mb-4">
-        {[
-          { label: '正面新闻', value: String(dashboard.positive_news), color: '#dc2626' },
-          { label: '负面新闻', value: String(dashboard.negative_news), color: '#059669' },
-          { label: '相关新闻', value: String(dashboard.total_news), color: '#111' },
-        ].map(m => (
-          <div key={m.label} className="text-center py-3 rounded-lg" style={{ background: '#f9fafb' }}>
-            <p className="text-xl font-[510]" style={{ color: m.color }}>{m.value}</p>
-            <p className="text-[10px] mt-0.5" style={{ color: '#9ca3af' }}>{m.label}</p>
-          </div>
-        ))}
-      </div>
-
       {sortedNews.length > 0 && (
         <>
           <div className="flex items-center gap-2 mb-3 px-1">
