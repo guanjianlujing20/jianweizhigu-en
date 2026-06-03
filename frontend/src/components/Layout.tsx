@@ -55,6 +55,13 @@ export default function Layout() {
           ))}
         </nav>
 
+        {/* Market Toggle */}
+        <a href="/us/" className="flex items-center gap-1.5 px-3 py-2.5 mx-2 no-underline rounded-lg hover:opacity-70 transition-opacity"
+          style={{ color: '#6b7280', fontSize: '13px' }}>
+          <span>美股</span>
+          <span style={{ fontSize: '11px' }}>→</span>
+        </a>
+
         {/* Footer */}
         <div className="px-5 py-4 text-xs" style={{ color: '#ccc', borderTop: '1px solid #f0f0f0' }}>
           v0.2 · 数据仅供参考
@@ -69,6 +76,8 @@ export default function Layout() {
         </h1>
         <span className="text-[10px] px-1.5 py-0.5 rounded ml-auto" 
           style={{ background: 'rgba(217,119,6,0.1)', color: '#d97706' }}>BETA</span>
+        <a href="/us/" className="text-[10px] px-1.5 py-0.5 no-underline ml-1"
+          style={{ color: '#6b7280' }}>美股→</a>
       </div>
 
       {/* Main Content — full width, no artificial max-w constraint */}
