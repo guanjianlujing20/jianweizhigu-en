@@ -1,4 +1,5 @@
 /// <reference types="@tarojs/taro" />
+declare var pendo: any;
 declare module '*.png'
 declare module '*.gif'
 declare module '*.jpg'
