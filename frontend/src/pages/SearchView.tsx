@@ -15,6 +15,13 @@ export default function SearchView() {
     try {
       const d = await api.search(keyword)
       setCompanies(d.companies)
+      if (typeof pendo !== 'undefined') {
+        pendo.track('search_executed', {
+          query: keyword.trim(),
+          resultsCount: d.companies.length,
+          hasResults: d.companies.length > 0,
+        })
+      }
     } catch (e) { console.error(e) }
   }
 
