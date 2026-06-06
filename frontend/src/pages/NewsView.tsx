@@ -128,6 +128,15 @@ export default function NewsView() {
     const newOffset = offset + PAGE_SIZE
     setOffset(newOffset)
     fetchNews(sourceCode, typeKey, newOffset, true)
+    if (typeof pendo !== 'undefined') {
+      pendo.track('news_load_more', {
+        currentOffset: newOffset,
+        totalItems: total,
+        loadedItems: items.length,
+        sourceFilter: sourceCode || 'all',
+        typeFilter: typeKey || 'all',
+      })
+    }
   }
 
   const handleScrollToTop = () => {
@@ -147,6 +156,12 @@ export default function NewsView() {
       track.removeEventListener('pointermove', onMove)
       track.removeEventListener('pointerup', onUp)
       track.removeEventListener('pointercancel', onUp)
+      if (typeof pendo !== 'undefined') {
+        const currentThreshold = Math.round(parseFloat(fill.style.transform?.match(/scaleX\(([^)]+)\)/)?.[1] || '0') * 100) / 100
+        pendo.track('score_threshold_applied', {
+          threshold: currentThreshold,
+        })
+      }
     }
     track.addEventListener('pointermove', onMove)
     track.addEventListener('pointerup', onUp)
@@ -201,7 +216,18 @@ export default function NewsView() {
           className="text-sm px-3 py-1.5 rounded-full outline-none cursor-pointer border-none"
           style={{ background: '#f0f0f0', color: '#666' }}
           value={sourceCode}
-          onChange={e => { setSourceCode(e.target.value); setOffset(0) }}
+          onChange={e => {
+            const newSource = e.target.value
+            setSourceCode(newSource)
+            setOffset(0)
+            if (typeof pendo !== 'undefined') {
+              pendo.track('news_feed_filtered', {
+                filterType: 'source',
+                sourceCode: newSource || 'all',
+                newsType: typeKey || 'all',
+              })
+            }
+          }}
         >
           <option value="">全部信源</option>
           {SOURCE_OPTIONS.map(opt => (
@@ -219,7 +245,17 @@ export default function NewsView() {
                 background: typeKey === t.key ? '#111' : '#f0f0f0',
                 color: typeKey === t.key ? '#fff' : '#888',
               }}
-              onClick={() => { setTypeKey(t.key); setOffset(0) }}
+              onClick={() => {
+                setTypeKey(t.key)
+                setOffset(0)
+                if (typeof pendo !== 'undefined') {
+                  pendo.track('news_feed_filtered', {
+                    filterType: 'news_type',
+                    sourceCode: sourceCode || 'all',
+                    newsType: t.key || 'all',
+                  })
+                }
+              }}
             >
               {t.label}
             </button>
@@ -304,7 +340,18 @@ export default function NewsView() {
                             <button
                               className="text-sm px-1.5 py-0.5 rounded border-none outline-none cursor-pointer transition-all"
                               style={{ background: '#e8f4f8', color: '#5e6ad2' }}
-                              onClick={() => setBlastItem(item)}
+                              onClick={() => {
+                                setBlastItem(item)
+                                if (typeof pendo !== 'undefined') {
+                                  pendo.track('blast_chain_viewed', {
+                                    newsId: String(item.id),
+                                    newsTitle: item.title?.substring(0, 100),
+                                    newsType: item.news_type || 'unknown',
+                                    sourceCode: item.source?.code || 'unknown',
+                                    impactedCompanyCount: item.top_companies?.length || 0,
+                                  })
+                                }
+                              }}
                               title="查看波及链"
                             >
                               🌊 波及链

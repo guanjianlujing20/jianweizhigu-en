@@ -47,7 +47,15 @@ export default function MarketView() {
         onChange={e => {
           const val = e.target.value
           if (val.length >= 2) {
-            api.getCompanies({ keyword: val, limit: 20 }).then(d => setCompanies(d.items))
+            api.getCompanies({ keyword: val, limit: 20 }).then(d => {
+              setCompanies(d.items)
+              if (typeof pendo !== 'undefined') {
+                pendo.track('market_company_searched', {
+                  keyword: val,
+                  resultsCount: d.items.length,
+                })
+              }
+            })
           } else if (val.length === 0) {
             api.getCompanies({ limit: 50 }).then(d => setCompanies(d.items))
           }

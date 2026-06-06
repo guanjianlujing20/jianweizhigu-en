@@ -13,6 +13,13 @@ export default function FeedbackView() {
     setSending(true)
     try {
       await api.submitFeedback(content, contact)
+      if (typeof pendo !== 'undefined') {
+        pendo.track('feedback_submitted', {
+          contentLength: content.trim().length,
+          hasContact: contact.trim().length > 0,
+          contactType: contact.includes('@') ? 'email' : contact.trim() ? 'wechat' : 'none',
+        })
+      }
       setSubmitted(true)
       setContent('')
       setContact('')
