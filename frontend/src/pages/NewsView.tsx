@@ -103,7 +103,7 @@ export default function NewsView() {
     setError('')
     try {
       const res = await api.getTimeline({
-        source: src && src !== 'wallstreetcn' ? src : undefined,
+        source: src || undefined,
         news_type: type || undefined,
         limit: PAGE_SIZE,
         offset: off,
@@ -173,13 +173,8 @@ export default function NewsView() {
   }
 
   // Client-side score threshold filter
-  const sourceFiltered = !sourceCode
-    ? items
-    : sourceCode === 'wallstreetcn'
-      ? items.filter(item => item.source.code === 'wallstreetcn_live' || item.source.code === 'wallstreetcn_article')
-      : items.filter(item => item.source.code === sourceCode)
-  const filteredItems = sourceFiltered.filter(item => getItemMaxScore(item) >= threshold)
-  const hiddenCount = sourceFiltered.length - filteredItems.length
+  const filteredItems = items.filter(item => getItemMaxScore(item) >= threshold)
+  const hiddenCount = items.length - filteredItems.length
 
   // Group by day
   const grouped = filteredItems.reduce<Record<string, NewsItem[]>>((acc, item) => {

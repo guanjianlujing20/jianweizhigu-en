@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """强制评分 — 使用同步数据库连接"""
+import json
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -12,6 +13,27 @@ from sqlalchemy import create_engine, text
 
 engine = create_engine(DB, pool_pre_ping=True)
 client = OpenAI(api_key=openai.api_key, base_url="https://api.deepseek.com")
+
+
+def safe_score(value):
+    try:
+        return max(-1.0, min(1.0, float(value)))
+    except (TypeError, ValueError):
+        return None
+
+
+def safe_bool(value):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"true", "1", "yes", "y", "是", "直接"}:
+            return True
+        if normalized in {"false", "0", "no", "n", "否", "间接"}:
+            return False
+    return True
 
 print(f"🔑 AI Key: {'已配置' if client.api_key else '未配置'}")
 
@@ -33,7 +55,7 @@ while True:
                 response_format={"type": "json_object"},
                 temperature=0.1, max_tokens=500,
             )
-            data = eval(resp.choices[0].message.content)
+            data = json.loads(resp.choices[0].message.content)
         except Exception as e:
             print(f"  ❌ #{nid} DeepSeek失败: {str(e)[:60]}")
             engine.execute(text("UPDATE news SET is_scored = TRUE WHERE id = :id"), {"id": nid})
@@ -43,10 +65,14 @@ while True:
         saved = 0
 
         for imp in impacts:
+            if not isinstance(imp, dict):
+                continue
             code = imp.get("code", "")
-            score = max(-1.0, min(1.0, float(imp.get("score", 0))))
+            score = safe_score(imp.get("score"))
+            if score is None:
+                continue
             reason = imp.get("reason", "")[:300]
-            direct = imp.get("is_direct", True)
+            direct = safe_bool(imp.get("is_direct", True))
 
             com = engine.execute(text("SELECT id FROM companies WHERE code = :code"), {"code": code}).fetchone()
             if not com:

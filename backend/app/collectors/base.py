@@ -98,7 +98,7 @@ class BaseCollector(ABC):
                     source_id=self.source.id if self.source else None,
                     source_code=self.source_code,
                     source_rank=self.source.rank if self.source else "C",
-                    title=title[:500],
+                    title=title[:256],
                     summary=item.get("summary", "")[:2000],
                     content=item.get("content", "")[:5000],
                     url=item.get("url", ""),

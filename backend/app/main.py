@@ -98,7 +98,7 @@ async def collector_status():
 # 前端SPA托管 - 注意: 必须放在所有API路由之后
 # 所有非API路径都返回 index.html
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 import os
 
 FRONTEND_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "frontend", "dist")
@@ -115,5 +115,11 @@ if os.path.exists(FRONTEND_DIR):
         if os.path.isfile(file_path):
             return FileResponse(file_path)
         return FileResponse(os.path.join(FRONTEND_DIR, "index.html"))
+
+    @app.head("/{full_path:path}")
+    async def serve_frontend_head(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API route not found")
+        return Response(status_code=200)
 else:
     logger.warning(f"⚠️ 前端构建目录不存在: {FRONTEND_DIR}")

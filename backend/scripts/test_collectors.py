@@ -39,8 +39,8 @@ async def test():
     print("验证数据库中的新闻...")
 
     from sqlalchemy import text
-    from app.database import engine
-    async with engine.connect() as conn:
+    from app.database import async_engine
+    async with async_engine.connect() as conn:
         rows = await conn.execute(
             text("SELECT source_code, COUNT(*) as cnt FROM news GROUP BY source_code")
         )

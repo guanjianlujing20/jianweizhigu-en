@@ -12,6 +12,17 @@ MIGRATIONS = [
         "sql": "ALTER TABLE news ADD COLUMN IF NOT EXISTS market_insight TEXT",
     },
     {
+        "name": "20260615_create_feedbacks",
+        "sql": """
+            CREATE TABLE IF NOT EXISTS feedbacks (
+                id SERIAL PRIMARY KEY,
+                content TEXT NOT NULL,
+                contact VARCHAR(128),
+                created_at TIMESTAMPTZ DEFAULT NOW()
+            )
+        """,
+    },
+    {
         "name": "20260615_dedupe_scores",
         "sql": """
             DELETE FROM scores s

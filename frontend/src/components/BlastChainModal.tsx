@@ -42,19 +42,39 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
     const svg = svgRef.current!
     const tip = tipRef.current!
     const box = inner
+    const cleanupFns: Array<() => void> = []
+    let timeline: gsap.core.Timeline | null = null
+
+    const removeDynamicElements = () => {
+      svg.innerHTML = ''
+      box.querySelectorAll('.blast-node, .blast-eline, .blast-rlabel, .blast-rline').forEach((el: Element) => el.remove())
+    }
+
+    const cleanup = () => {
+      if (timeline) timeline.kill()
+      if (tlRef.current === timeline) tlRef.current = null
+      cleanupFns.forEach(fn => fn())
+      removeDynamicElements()
+      tip.style.opacity = '0'
+      tip.textContent = ''
+      posRef.current = []
+      drawRef.current = []
+      elblRef.current = []
+      nodeElsRef.current = []
+      relsRef.current = []
+      rllnRef.current = []
+      rllbRef.current = []
+      centerRef.current?.querySelectorAll('.blast-ripple').forEach((el: Element) => el.classList.remove('animating'))
+    }
 
     // clear previous
-    svg.innerHTML = ''
-    const existingNodes = box.querySelectorAll('.blast-node')
-    const existingLabels = box.querySelectorAll('.blast-eline, .blast-rlabel, .blast-rline')
-    existingNodes.forEach((el: Element) => el.remove())
-    existingLabels.forEach((el: Element) => el.remove())
-    centerRef.current!.style.opacity = '0'
+    removeDynamicElements()
+    if (centerRef.current) centerRef.current.style.opacity = '0'
     box.querySelectorAll('.blast-sw').forEach((el: Element) => (el as HTMLElement).style.opacity = '0.5')
 
     // ── data ──
     const N = companies.length
-    if (N === 0) return
+    if (N === 0) return cleanup
 
     const innerCos = companies.filter(c => c.is_direct)
     const outerCos = companies.filter(c => !c.is_direct)
@@ -118,16 +138,24 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
       edgeLabels.push(lbl)
 
       // tooltip
-      line.addEventListener('mouseenter', () => {
+      const onLineEnter = () => {
         tip.textContent = c.reason || ''
         tip.style.opacity = '1'
-      })
-      line.addEventListener('mousemove', (e: MouseEvent) => {
+      }
+      const onLineMove = (e: MouseEvent) => {
         const rect = box.getBoundingClientRect()
         tip.style.left = (e.clientX - rect.left + 12) + 'px'
         tip.style.top = (e.clientY - rect.top - 10) + 'px'
+      }
+      const onLineLeave = () => { tip.style.opacity = '0' }
+      line.addEventListener('mouseenter', onLineEnter)
+      line.addEventListener('mousemove', onLineMove)
+      line.addEventListener('mouseleave', onLineLeave)
+      cleanupFns.push(() => {
+        line.removeEventListener('mouseenter', onLineEnter)
+        line.removeEventListener('mousemove', onLineMove)
+        line.removeEventListener('mouseleave', onLineLeave)
       })
-      line.addEventListener('mouseleave', () => { tip.style.opacity = '0' })
     })
 
     // relation lines
@@ -135,6 +163,7 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
       const a = positioned[r.from]
       const b = positioned[r.to]
       const line = document.createElementNS(ns, 'line')
+      line.setAttribute('class', 'blast-rline')
       line.setAttribute('x1', String(a.x))
       line.setAttribute('y1', String(a.y))
       line.setAttribute('x2', String(b.x))
@@ -177,7 +206,7 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
       shell.appendChild(labelWrap)
       el.appendChild(shell)
       const nodeIdx = nodeEls.length
-      el.addEventListener('pointerdown', (ev: PointerEvent) => {
+      const onNodePointerDown = (ev: PointerEvent) => {
         ev.preventDefault()
         ev.stopPropagation()
         const boxEl = innerRef.current
@@ -235,13 +264,19 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
             }
           })
         }
-        const onUp = () => {
+        const removeDocumentListeners = () => {
           document.removeEventListener('pointermove', onMove)
           document.removeEventListener('pointerup', onUp)
         }
+        const onUp = () => {
+          removeDocumentListeners()
+        }
         document.addEventListener('pointermove', onMove)
         document.addEventListener('pointerup', onUp, { once: true })
-      })
+        cleanupFns.push(removeDocumentListeners)
+      }
+      el.addEventListener('pointerdown', onNodePointerDown)
+      cleanupFns.push(() => el.removeEventListener('pointerdown', onNodePointerDown))
       box.appendChild(el)
       nodeEls.push(el)
     })
@@ -265,7 +300,7 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
 
       // center node drag
       const centerDragEl = centerRef.current
-      centerDragEl.addEventListener('pointerdown', (ev: PointerEvent) => {
+      const onCenterPointerDown = (ev: PointerEvent) => {
         ev.preventDefault()
         ev.stopPropagation()
         const boxEl = innerRef.current
@@ -305,19 +340,26 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
             swEl.style.top = (ny - swEl.offsetHeight / 2) + 'px'
           })
         }
-        const onUp = () => {
+        const removeDocumentListeners = () => {
           document.removeEventListener('pointermove', onMove)
           document.removeEventListener('pointerup', onUp)
         }
+        const onUp = () => {
+          removeDocumentListeners()
+        }
         document.addEventListener('pointermove', onMove)
         document.addEventListener('pointerup', onUp, { once: true })
-      })
+        cleanupFns.push(removeDocumentListeners)
+      }
+      centerDragEl.addEventListener('pointerdown', onCenterPointerDown)
+      cleanupFns.push(() => centerDragEl.removeEventListener('pointerdown', onCenterPointerDown))
     }
 
     // ── GSAP animation ──
     if (tlRef.current) tlRef.current.kill()
 
     const tl = gsap.timeline({ paused: true })
+    timeline = tl
     tlRef.current = tl
 
     // reset
@@ -367,6 +409,7 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
     })
 
     tl.play()
+    return cleanup
   }, [open, companies, title])
 
   return (

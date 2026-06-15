@@ -7,6 +7,7 @@
 
 import json
 import logging
+import math
 from datetime import datetime, timezone
 from typing import Optional
 from openai import AsyncOpenAI
@@ -36,6 +37,42 @@ def _is_market_recap(title: str, content: str) -> bool:
             if any(kw in text for kw in ["跌超", "涨超", "翻绿", "翻红", "震荡", "下行"]):
                 return True
     return False
+
+
+def _safe_score(value) -> float | None:
+    """评分必须是有限数字；无效值跳过该 impact。"""
+    try:
+        score = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(score):
+        return None
+    return max(-1.0, min(1.0, score))
+
+
+def _safe_confidence(value, default: float = 0.7) -> float:
+    try:
+        confidence = float(value)
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(confidence):
+        return default
+    return max(0.0, min(1.0, confidence))
+
+
+def _safe_bool(value, default: bool = True) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"true", "1", "yes", "y", "是", "直接"}:
+            return True
+        if normalized in {"false", "0", "no", "n", "否", "间接"}:
+            return False
+    return default
+
 
 # Few-shot 示例
 FEW_SHOT_EXAMPLES = [
@@ -196,26 +233,35 @@ class ScoringEngine:
 
             # 兼容两种输出格式：顶层数组 或 impacts 字段
             scores = data if isinstance(data, list) else data.get("impacts", [])
+            if not isinstance(scores, list):
+                return []
 
             # 过滤掉在匹配列表之外的公司，并按公司去重。模型偶尔会对同一家公司
             # 输出多条评分，保留绝对影响更强的一条。
             valid_codes = {c["code"] for c in matched_companies}
             deduped: dict[str, dict] = {}
             for s in scores:
-                code = s.get("code")
+                if not isinstance(s, dict):
+                    continue
+                code = str(s.get("code", "")).strip()
                 if code not in valid_codes:
                     continue
-                try:
-                    score_val = abs(float(s.get("score", 0)))
-                except (TypeError, ValueError):
-                    score_val = 0.0
+                score = _safe_score(s.get("score"))
+                if score is None:
+                    logger.warning("跳过无效评分 impact: code=%s score=%r", code, s.get("score"))
+                    continue
+                normalized = {
+                    "code": code,
+                    "score": score,
+                    "reason": str(s.get("reason") or "")[:500],
+                    "is_direct": _safe_bool(s.get("is_direct", True)),
+                    "confidence": _safe_confidence(s.get("confidence", 0.7)),
+                }
+                score_val = abs(score)
                 prev = deduped.get(code)
-                try:
-                    prev_score = abs(float(prev.get("score", 0))) if prev else -1.0
-                except (TypeError, ValueError):
-                    prev_score = -1.0
+                prev_score = abs(prev["score"]) if prev else -1.0
                 if prev is None or score_val > prev_score:
-                    deduped[code] = s
+                    deduped[code] = normalized
             return list(deduped.values())
 
         except Exception as e:
@@ -284,11 +330,16 @@ class ScoringEngine:
         now = datetime.now(timezone.utc)
         saved = 0
         for s in scores:
-            score_val = max(-1.0, min(1.0, float(s.get("score", 0))))
-            company_code = s.get("code", "")
-            reason = s.get("reason", "")[:500]
-            is_direct = s.get("is_direct", True)
-            confidence = s.get("confidence", 0.7)
+            if not isinstance(s, dict):
+                continue
+            score_val = _safe_score(s.get("score"))
+            if score_val is None:
+                logger.warning("  新闻 #%s: 跳过无效评分 impact: %r", news_id, s)
+                continue
+            company_code = str(s.get("code", "")).strip()
+            reason = str(s.get("reason") or "")[:500]
+            is_direct = _safe_bool(s.get("is_direct", True))
+            confidence = _safe_confidence(s.get("confidence", 0.7))
 
             # 找 company_id
             company = await db.execute(

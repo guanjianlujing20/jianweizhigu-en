@@ -1,6 +1,6 @@
 """反馈 API"""
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -9,8 +9,8 @@ router = APIRouter(prefix="/api/v1", tags=["feedback"])
 
 
 class FeedbackCreate(BaseModel):
-    content: str
-    contact: str = ""
+    content: str = Field(..., max_length=5000)
+    contact: str = Field("", max_length=128)
 
 
 @router.post("/feedback")

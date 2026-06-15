@@ -18,8 +18,11 @@ def get_timeline(
     where = ["n.is_scored = TRUE"]
     params = {"limit": limit, "offset": offset}
     if source:
-        where.append("n.source_code = :source")
-        params["source"] = source
+        if source == "wallstreetcn":
+            where.append("n.source_code IN ('wallstreetcn_live', 'wallstreetcn_article')")
+        else:
+            where.append("n.source_code = :source")
+            params["source"] = source
     if news_type:
         where.append("n.news_type = :news_type")
         params["news_type"] = news_type
