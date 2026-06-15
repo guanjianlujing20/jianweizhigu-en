@@ -40,5 +40,5 @@ echo "✅ 同步完成!"
 # 如果传了 restart 参数，重启服务
 if [ "$2" == "restart" ]; then
   echo "🔄 重启服务..."
-  ssh "$SERVER" "systemctl restart jianweizhigu 2>/dev/null || (fuser -k 8001/tcp 2>/dev/null || true; cd $REMOTE_DIR/backend && nohup python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8001 > /tmp/backend.log 2>&1 &)"
+  ssh "$SERVER" "systemctl restart jianweizhigu 2>/dev/null || (fuser -k 8001/tcp 2>/dev/null || true; sleep 2; cd $REMOTE_DIR/backend && setsid python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8001 </dev/null > /tmp/backend.log 2>&1 &)"
 fi
