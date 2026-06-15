@@ -11,6 +11,28 @@ MIGRATIONS = [
         "name": "20260524_add_market_insight",
         "sql": "ALTER TABLE news ADD COLUMN IF NOT EXISTS market_insight TEXT",
     },
+    {
+        "name": "20260615_dedupe_scores",
+        "sql": """
+            DELETE FROM scores s
+            USING (
+                SELECT id,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY news_id, company_id
+                           ORDER BY ABS(COALESCE(raw_score, score, 0)) DESC,
+                                    ABS(COALESCE(score, 0)) DESC,
+                                    updated_at DESC NULLS LAST,
+                                    id DESC
+                       ) AS rn
+                FROM scores
+            ) ranked
+            WHERE s.id = ranked.id AND ranked.rn > 1
+        """,
+    },
+    {
+        "name": "20260615_unique_scores_news_company",
+        "sql": "CREATE UNIQUE INDEX IF NOT EXISTS uq_scores_news_company ON scores(news_id, company_id)",
+    },
 ]
 
 

@@ -197,9 +197,26 @@ class ScoringEngine:
             # 兼容两种输出格式：顶层数组 或 impacts 字段
             scores = data if isinstance(data, list) else data.get("impacts", [])
 
-            # 过滤掉在匹配列表之外的公司
+            # 过滤掉在匹配列表之外的公司，并按公司去重。模型偶尔会对同一家公司
+            # 输出多条评分，保留绝对影响更强的一条。
             valid_codes = {c["code"] for c in matched_companies}
-            return [s for s in scores if s.get("code") in valid_codes]
+            deduped: dict[str, dict] = {}
+            for s in scores:
+                code = s.get("code")
+                if code not in valid_codes:
+                    continue
+                try:
+                    score_val = abs(float(s.get("score", 0)))
+                except (TypeError, ValueError):
+                    score_val = 0.0
+                prev = deduped.get(code)
+                try:
+                    prev_score = abs(float(prev.get("score", 0))) if prev else -1.0
+                except (TypeError, ValueError):
+                    prev_score = -1.0
+                if prev is None or score_val > prev_score:
+                    deduped[code] = s
+            return list(deduped.values())
 
         except Exception as e:
             logger.warning(f"评分失败: {e}")
@@ -289,7 +306,7 @@ class ScoringEngine:
             elif abs(score_val) >= 0.3:
                 decay_type = "medium"
 
-            await db.execute(
+            result = await db.execute(
                 text("""
                     INSERT INTO scores (news_id, company_id, score, raw_score, reason, is_direct, confidence, decay_type, decay_rate, created_at, updated_at)
                     VALUES (:nid, :cid, :score, :raw, :reason, :direct, :conf, :dtype, 1.0, :now, :now)
@@ -307,7 +324,8 @@ class ScoringEngine:
                     "now": now,
                 },
             )
-            saved += 1
+            if result.rowcount and result.rowcount > 0:
+                saved += 1
 
         # 标记新闻已评分（保存 market_insight）
         await db.execute(

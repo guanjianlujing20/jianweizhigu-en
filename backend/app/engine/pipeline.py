@@ -1,21 +1,30 @@
 """评分引擎运行管线 - 定期处理未评分的新闻"""
 
+import asyncio
 import logging
-from datetime import datetime, timezone
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
-from apscheduler.triggers.interval import IntervalTrigger
 
 from app.database import async_session_factory
 from app.engine.scorer import ScoringEngine
-from app.engine.decay import run_decay
 from config import settings
 
 logger = logging.getLogger(__name__)
 
+_scoring_lock = asyncio.Lock()
+
 
 async def process_unscored_news(api_key: str = None):
     """处理所有未评分的新闻"""
+    if _scoring_lock.locked():
+        logger.info("⏳ AI评分引擎已有任务在运行，跳过本次触发")
+        return {"processed": 0, "total_scores": 0}
+
+    async with _scoring_lock:
+        return await _process_unscored_news(api_key=api_key)
+
+
+async def _process_unscored_news(api_key: str = None):
+    """处理一批未评分新闻。调用方必须先获取 _scoring_lock。"""
     engine = ScoringEngine(api_key=api_key)
     if not engine.is_ready():
         logger.warning("⚠️ AI评分引擎未就绪（缺少API Key），跳过评分")

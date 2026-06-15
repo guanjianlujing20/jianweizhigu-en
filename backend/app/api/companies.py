@@ -70,7 +70,7 @@ def get_company_detail(
                    n.id, n.title, n.source_code, n.source_rank, n.published_at, n.url
             FROM scores s JOIN news n ON n.id = s.news_id
             WHERE s.company_id = (SELECT id FROM companies WHERE code = :code)
-              AND n.published_at >= NOW() - INTERVAL ':days days'
+              AND n.published_at >= NOW() - (:days * INTERVAL '1 day')
             ORDER BY ABS(s.score * s.decay_rate) DESC LIMIT 50
         """),
         {"code": code, "days": days},
@@ -93,7 +93,8 @@ def get_company_detail(
         },
         "related_news": [
             {
-                "title": s[9], "score": round(s[0], 2), "raw_score": round(s[1], 2),
+                "title": s[9], "score": round(s[0], 2),
+                "raw_score": round(s[1], 2) if s[1] is not None else None,
                 "decay_rate": round(s[4], 3), "reason": s[2],
                 "is_direct": s[3], "confidence": round(s[5], 2),
                 "published_at": str(s[12]) if s[12] else None,

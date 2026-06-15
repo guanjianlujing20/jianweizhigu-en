@@ -27,10 +27,19 @@ export default function Company() {
   const { code } = useParams()
   const [data, setData] = useState<CompanyDetail | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     if (!code) return
-    api.getCompany(code, 30).then(setData).finally(() => setLoading(false))
+    setLoading(true)
+    setError('')
+    api.getCompany(code, 30)
+      .then(setData)
+      .catch(e => {
+        console.error(e)
+        setError('公司详情加载失败，请稍后重试')
+      })
+      .finally(() => setLoading(false))
   }, [code])
 
   if (loading) {
@@ -42,6 +51,8 @@ export default function Company() {
       </div>
     )
   }
+
+  if (error) return <p className="text-center py-20 text-sm" style={{ color: '#c2410c' }}>{error}</p>
 
   if (!data) return <p className="text-center py-20 text-sm" style={{ color: '#9ca3af' }}>未找到该公司</p>
 

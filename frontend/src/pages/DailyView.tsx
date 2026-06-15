@@ -6,9 +6,19 @@ import { Card } from '@/components/ui/card'
 export default function DailyView() {
   const [data, setData] = useState<DailySummary | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    api.getDaily().then(setData).finally(() => setLoading(false))
+    api.getDaily()
+      .then(d => {
+        setData(d)
+        setError('')
+      })
+      .catch(e => {
+        console.error(e)
+        setError('日报数据加载失败，请稍后重试')
+      })
+      .finally(() => setLoading(false))
   }, [])
 
   if (loading) {
@@ -19,6 +29,10 @@ export default function DailyView() {
         加载中...
       </div>
     )
+  }
+
+  if (error) {
+    return <p className="text-center py-20 text-sm" style={{ color: '#c2410c' }}>{error}</p>
   }
 
   if (!data) {

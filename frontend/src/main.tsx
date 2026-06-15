@@ -4,11 +4,11 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './app'
 import './styles/globals.css'
 
-pendo.initialize({
+window.pendo?.initialize?.({
   visitor: {
     id: ''
   }
-});
+})
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

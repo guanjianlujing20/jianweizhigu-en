@@ -46,13 +46,15 @@ def get_timeline(
         scores = db.execute(
             text("""
                 SELECT s.score, s.raw_score, s.reason, s.is_direct, s.decay_rate, s.confidence,
-                       c.code, c.short_name, c.industry
+                       c.code, c.short_name, c.industry,
+                       COUNT(*) OVER() AS impact_count
                 FROM scores s JOIN companies c ON c.id = s.company_id
                 WHERE s.news_id = :nid
                 ORDER BY ABS(s.score) DESC LIMIT 5
             """),
             {"nid": row[0]},
         ).fetchall()
+        impact_count = scores[0][9] if scores else 0
 
         items.append({
             "id": row[0],
@@ -69,12 +71,12 @@ def get_timeline(
                 {
                     "code": s[6], "short_name": s[7], "industry": s[8],
                     "score": round(s[0], 2),
-                    "raw_score": round(s[1], 2) if s[1] else None,
+                    "raw_score": round(s[1], 2) if s[1] is not None else None,
                     "reason": s[2], "is_direct": s[3],
                     "decay_rate": round(s[4], 3), "confidence": round(s[5], 2),
                 } for s in scores
             ],
-            "impact_count": len(scores),
+            "impact_count": impact_count,
         })
 
     return {"items": items, "total": total, "limit": limit, "offset": offset}

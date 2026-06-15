@@ -163,11 +163,19 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
       el.className = 'blast-node'
       el.style.cssText = `position:absolute;z-index:10;opacity:0;cursor:grab;left:${c.x - 28}px;top:${c.y - 28}px;`
       const sign = score > 0 ? '+' : ''
-      el.innerHTML = `
-        <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:#fff;border-radius:0;">
-          <div style="width:32px;height:32px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex-shrink:0;">${sign}${Math.abs(score).toFixed(1)}</div>
-          <div><div style="font-size:12px;font-weight:600;color:#1f2937;">${c.short_name}</div></div>
-        </div>`
+      const shell = document.createElement('div')
+      shell.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 10px;background:#fff;border-radius:0;'
+      const badge = document.createElement('div')
+      badge.style.cssText = `width:32px;height:32px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex-shrink:0;`
+      badge.textContent = `${sign}${Math.abs(score).toFixed(1)}`
+      const labelWrap = document.createElement('div')
+      const label = document.createElement('div')
+      label.style.cssText = 'font-size:12px;font-weight:600;color:#1f2937;'
+      label.textContent = c.short_name
+      labelWrap.appendChild(label)
+      shell.appendChild(badge)
+      shell.appendChild(labelWrap)
+      el.appendChild(shell)
       const nodeIdx = nodeEls.length
       el.addEventListener('pointerdown', (ev: PointerEvent) => {
         ev.preventDefault()

@@ -24,8 +24,8 @@ fi
 if [ "$1" == "seed_data" ] || [ "$1" == "all" ] || [ -z "$1" ]; then
   echo "  → 同步 seed_data..."
   rsync -avz \
-    "$LOCAL_DIR/seed_data/" \
-    "$SERVER:$REMOTE_DIR/seed_data/"
+    "$LOCAL_DIR/backend/seed_data/" \
+    "$SERVER:$REMOTE_DIR/backend/seed_data/"
 fi
 
 if [ "$1" == "scripts" ] || [ "$1" == "all" ] || [ -z "$1" ]; then
@@ -40,5 +40,5 @@ echo "✅ 同步完成!"
 # 如果传了 restart 参数，重启服务
 if [ "$2" == "restart" ]; then
   echo "🔄 重启服务..."
-  ssh "$SERVER" "systemctl restart jianweizhigu 2>/dev/null || echo '服务尚未安装'"
+  ssh "$SERVER" "systemctl restart jianweizhigu 2>/dev/null || (fuser -k 8001/tcp 2>/dev/null || true; cd $REMOTE_DIR/backend && nohup python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8001 > /tmp/backend.log 2>&1 &)"
 fi

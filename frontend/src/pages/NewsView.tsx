@@ -86,6 +86,7 @@ export default function NewsView() {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState('')
   const [sourceCode, setSourceCode] = useState('')
   const [typeKey, setTypeKey] = useState('')
   const [threshold, setThreshold] = useState(0.05)
@@ -99,6 +100,7 @@ export default function NewsView() {
   const fetchNews = useCallback(async (src: string, type: string, off: number, append: boolean) => {
     if (!append) setLoading(true)
     else setLoadingMore(true)
+    setError('')
     try {
       const res = await api.getTimeline({
         source: src && src !== 'wallstreetcn' ? src : undefined,
@@ -112,6 +114,13 @@ export default function NewsView() {
         setItems(res.items)
       }
       setTotal(res.total)
+    } catch (e) {
+      console.error(e)
+      setError('新闻数据加载失败，请稍后重试')
+      if (!append) {
+        setItems([])
+        setTotal(0)
+      }
     } finally {
       setLoading(false)
       setLoadingMore(false)
@@ -192,8 +201,28 @@ export default function NewsView() {
     )
   }
 
+  if (error && items.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-sm" style={{ color: '#9ca3af' }}>
+        <p className="mb-3">{error}</p>
+        <button
+          className="px-4 py-2 rounded-lg cursor-pointer border-none"
+          style={{ background: '#111', color: '#fff' }}
+          onClick={() => fetchNews(sourceCode, typeKey, 0, false)}
+        >
+          重试
+        </button>
+      </div>
+    )
+  }
+
   return (
     <div ref={topRef} style={{ margin: '0 auto', padding: '24px 28px', maxWidth: 'none' }}>
+      {error && (
+        <div className="mb-3 px-3 py-2 rounded-lg text-sm" style={{ background: '#fff7ed', color: '#c2410c' }}>
+          {error}
+        </div>
+      )}
       {/* === Filters row === */}
       <div className="flex flex-wrap items-center gap-3 pb-3 mb-2">
         {/* Source filter */}
