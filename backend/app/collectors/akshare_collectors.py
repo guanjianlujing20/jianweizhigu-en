@@ -8,8 +8,10 @@
 
 import logging
 import requests
+from hashlib import md5, sha1
 from datetime import datetime, timezone, timedelta
 from typing import Optional
+from urllib.parse import urlencode
 
 CST = timezone(timedelta(hours=8), name="CST")  # Asia/Shanghai
 
@@ -48,8 +50,23 @@ _CLS_HEADERS = {
 }
 
 
+def _cls_signed_params(params: dict) -> dict:
+    """Build current cls.cn web API signature."""
+    signed = {
+        "appName": "CailianpressWeb",
+        "os": "web",
+        "sv": "7.7.5",
+        **params,
+    }
+    query = urlencode(sorted((key, str(value)) for key, value in signed.items()))
+    signed["sign"] = md5(sha1(query.encode("utf-8")).hexdigest().encode("utf-8")).hexdigest()
+    return signed
+
+
 class CLSCollector(BaseCollector):
     """财联社电报采集器（A级信源）"""
+
+    API_URL = "https://www.cls.cn/v1/roll/get_roll_list"
 
     def __init__(self):
         super().__init__(source_code="cls_telegraph")
@@ -58,7 +75,12 @@ class CLSCollector(BaseCollector):
         items = []
         try:
             resp = requests.get(
-                "https://www.cls.cn/nodeapi/telegraphList",
+                self.API_URL,
+                params=_cls_signed_params({
+                    "last_time": int(datetime.now(timezone.utc).timestamp()),
+                    "refresh_type": 1,
+                    "rn": 50,
+                }),
                 headers=_CLS_HEADERS,
                 timeout=15,
             )
@@ -66,8 +88,11 @@ class CLSCollector(BaseCollector):
             data = resp.json()
             roll_data = data.get("data", {}).get("roll_data", [])
             for entry in roll_data:
-                title = (entry.get("title") or "").strip()
-                content = (entry.get("content") or "").strip()
+                if entry.get("is_ad"):
+                    continue
+
+                content = (entry.get("content") or entry.get("brief") or "").strip()
+                title = (entry.get("title") or entry.get("brief") or content).strip()
                 if not title:
                     continue
 
