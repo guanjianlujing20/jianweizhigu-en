@@ -35,7 +35,7 @@ class BaseCollector(ABC):
         """归一化标题用于模糊匹配"""
         s = re.sub(r'\d+[月/-]\d+[日号]?', '', title)  # 5月23日 / 05-23
         s = re.sub(r'今日|明日|昨日|上午|下午|将于|即将|正式', '', s)  # 时间词
-        s = re.sub(r'[，。！？、：；""''（）【】《》\s]', '', s)  # 标点
+        s = re.sub(r"""[，。！？、：；"'\s（）【】《》]""", '', s)  # 标点
         return s.strip().lower()
 
     async def load_source(self, db: AsyncSession) -> Optional[NewsSource]:
