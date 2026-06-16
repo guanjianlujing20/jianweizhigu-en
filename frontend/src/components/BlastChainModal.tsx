@@ -455,7 +455,7 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
               <Network size={16} color="#111827" />
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>冲击地图</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>影响地图</span>
               <span style={{ height: 18, padding: '0 7px', borderRadius: 6, background: '#f3f4f6', color: '#6b7280', fontSize: 11, lineHeight: '18px' }}>
                 {companies.length} 家
               </span>
