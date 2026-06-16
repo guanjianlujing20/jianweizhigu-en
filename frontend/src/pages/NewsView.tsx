@@ -122,6 +122,33 @@ function truncateText(text: string, length: number) {
   return text.length > length ? `${text.slice(0, length)}...` : text
 }
 
+function cleanNewsText(text?: string | null) {
+  return (text || '')
+    .replace(/【[^】]+】/g, '')
+    .replace(/^(财联社|央视新闻|新华社|上证报|证券时报)?\s*\d{1,2}月\d{1,2}日电[，,]?\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function compactSentences(text?: string | null, maxLength = 180) {
+  const cleaned = cleanNewsText(text)
+  if (!cleaned) return ''
+  const sentences = cleaned.match(/[^。！？!?]+[。！？!?]?/g) || [cleaned]
+  const compact = sentences.slice(0, 3).join('').trim()
+  return truncateText(compact, maxLength)
+}
+
+function getNewsBrief(item: NewsItem) {
+  const summary = compactSentences(item.summary, 180)
+  const title = cleanNewsText(item.title)
+  if (!summary || summary === title || title.includes(summary)) return ''
+  return summary
+}
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 function groupByDay(items: NewsItem[]) {
   return items.reduce<Record<string, NewsItem[]>>((acc, item) => {
     const key = item.published_at ? new Date(item.published_at).toDateString() : 'unknown'
@@ -138,6 +165,103 @@ function SourceMark({ code }: { code: string }) {
       <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
       <span className="truncate">{getSourceName(code)}</span>
     </span>
+  )
+}
+
+function CompanyLinkedText({ text, companies }: { text: string; companies: NewsItem['top_companies'] }) {
+  const companyMap = new Map<string, NewsItem['top_companies'][number]>()
+  companies.forEach(company => {
+    if (company.short_name && company.short_name.length >= 2) {
+      companyMap.set(company.short_name, company)
+    }
+  })
+  const names = Array.from(companyMap.keys()).sort((a, b) => b.length - a.length)
+  if (!names.length) return <>{text}</>
+
+  const pattern = new RegExp(`(${names.map(escapeRegExp).join('|')})`, 'g')
+  return (
+    <>
+      {text.split(pattern).map((part, index) => {
+        const company = companyMap.get(part)
+        if (!company) return <span key={`${part}-${index}`}>{part}</span>
+        const companyColor = company.score > 0 ? '#dc2626' : company.score < 0 ? '#059669' : '#2563eb'
+        return (
+          <Link
+            key={`${company.code}-${index}`}
+            to={`/company/${company.code}`}
+            className="font-semibold no-underline transition-colors hover:opacity-70"
+            style={{ color: companyColor }}
+          >
+            {part}
+          </Link>
+        )
+      })}
+    </>
+  )
+}
+
+function CompanyImpactLinks({ item }: { item: NewsItem }) {
+  const notable = item.top_companies.filter(company => Math.abs(company.score) >= 0.05)
+  const companies = (notable.length ? notable : item.top_companies).slice(0, 4)
+  if (!companies.length) return null
+
+  const hasPositive = companies.some(company => company.score > 0.05)
+  const hasNegative = companies.some(company => company.score < -0.05)
+  const label = hasPositive && !hasNegative
+    ? '利好公司'
+    : hasNegative && !hasPositive
+      ? '利空公司'
+      : notable.length
+        ? '重点公司'
+        : '相关公司'
+
+  return (
+    <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
+      <span className="mr-0.5 text-xs font-[510] text-[#6b7280]">{label}</span>
+      {companies.map(company => (
+        <Link
+          key={company.code}
+          to={`/company/${company.code}`}
+          className="inline-flex max-w-full items-center gap-1 rounded-md border px-2 py-0.5 text-xs no-underline transition-colors hover:bg-[#f9fafb]"
+          style={{
+            color: company.score > 0 ? '#dc2626' : company.score < 0 ? '#059669' : '#6b7280',
+            borderColor: company.score > 0 ? 'rgba(220,38,38,0.18)' : company.score < 0 ? 'rgba(5,150,105,0.18)' : '#e5e7eb',
+            background: company.score > 0 ? 'rgba(220,38,38,0.04)' : company.score < 0 ? 'rgba(5,150,105,0.04)' : '#fff',
+          }}
+        >
+          <span className="truncate">{company.short_name}</span>
+          <span className="shrink-0 font-semibold tabular-nums">{company.score > 0 ? '+' : ''}{company.score.toFixed(1)}</span>
+        </Link>
+      ))}
+      {item.impact_count > companies.length && (
+        <span className="text-xs text-[#9ca3af]">+{item.impact_count - companies.length}</span>
+      )}
+    </div>
+  )
+}
+
+function CompanyImpactReasons({ companies }: { companies: NewsItem['top_companies'] }) {
+  const impacts = companies
+    .filter(company => Math.abs(company.score) >= 0.05 && company.reason)
+    .slice(0, 3)
+  if (!impacts.length) return null
+
+  return (
+    <div className="mt-2 space-y-1">
+      {impacts.map(company => (
+        <p key={company.code} className="break-words text-xs leading-5 text-[#4b5563]">
+          <Link
+            to={`/company/${company.code}`}
+            className="font-semibold no-underline hover:opacity-70"
+            style={{ color: company.score > 0 ? '#dc2626' : '#059669' }}
+          >
+            {company.short_name}
+          </Link>
+          <span className="mx-1 text-[#9ca3af]">/</span>
+          <span>{company.reason}</span>
+        </p>
+      ))}
+    </div>
   )
 }
 
@@ -246,6 +370,9 @@ function NewsRow({
   const color = getToneColor(tone)
   const primary = getPrimaryImpact(item)
   const { timeLabel } = formatTime(item.published_at)
+  const brief = getNewsBrief(item)
+  const insight = compactSentences(item.market_insight, 240)
+  const hasImpactReasons = item.top_companies.some(company => Math.abs(company.score) >= 0.05 && company.reason)
 
   return (
     <article
@@ -289,33 +416,23 @@ function NewsRow({
             </a>
           ) : truncateText(item.title, 96)}
         </h3>
-        {item.market_insight && (
-          <p className="mt-1.5 line-clamp-2 break-words text-sm leading-6 text-[#4b5563]">
-            {item.market_insight}
+        {brief && (
+          <p className="mt-1.5 break-words text-sm leading-6 text-[#374151]">
+            <CompanyLinkedText text={brief} companies={item.top_companies} />
           </p>
         )}
-        {primary && (
-          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
-            {item.top_companies.slice(0, 4).map(company => (
-              <Link
-                key={company.code}
-                to={`/company/${company.code}`}
-                className="inline-flex max-w-full items-center gap-1 rounded-md border px-2 py-0.5 text-xs no-underline transition-colors hover:bg-[#f9fafb]"
-                style={{
-                  color: company.score > 0 ? '#dc2626' : company.score < 0 ? '#059669' : '#6b7280',
-                  borderColor: company.score > 0 ? 'rgba(220,38,38,0.18)' : company.score < 0 ? 'rgba(5,150,105,0.18)' : '#e5e7eb',
-                  background: company.score > 0 ? 'rgba(220,38,38,0.04)' : company.score < 0 ? 'rgba(5,150,105,0.04)' : '#fff',
-                }}
-              >
-                <span className="truncate">{company.short_name}</span>
-                <span className="shrink-0 font-semibold tabular-nums">{company.score > 0 ? '+' : ''}{company.score.toFixed(1)}</span>
-              </Link>
-            ))}
-            {item.impact_count > 4 && (
-              <span className="text-xs text-[#9ca3af]">+{item.impact_count - 4}</span>
+        {(insight || hasImpactReasons) && (
+          <div className="mt-2 rounded-md border border-[#dbeafe] bg-[#f8fbff] px-3 py-2">
+            <p className="mb-1 text-[11px] font-semibold text-[#2563eb]">AI 点评</p>
+            {insight && (
+              <p className="break-words text-sm leading-6 text-[#374151]">
+                <CompanyLinkedText text={insight} companies={item.top_companies} />
+              </p>
             )}
+            <CompanyImpactReasons companies={item.top_companies} />
           </div>
         )}
+        <CompanyImpactLinks item={item} />
         {primary && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-[#f9fafb] px-2.5 py-2 md:hidden">
             <span className="min-w-0 truncate text-xs font-[510] text-[#6b7280]">关联 {item.impact_count} 家</span>
@@ -334,7 +451,9 @@ function NewsRow({
         <div className="space-y-1.5">
           {item.top_companies.slice(0, 2).map(company => (
             <div key={company.code} className="flex items-center justify-between gap-2 text-xs">
-              <span className="truncate text-[#4b5563]">{company.short_name}</span>
+              <Link to={`/company/${company.code}`} className="truncate text-[#4b5563] no-underline hover:opacity-70">
+                {company.short_name}
+              </Link>
               <span className="font-semibold tabular-nums" style={{ color: company.score > 0 ? '#dc2626' : '#059669' }}>
                 {company.score > 0 ? '+' : ''}{company.score.toFixed(1)}
               </span>

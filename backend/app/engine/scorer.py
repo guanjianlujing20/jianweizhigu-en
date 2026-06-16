@@ -156,8 +156,8 @@ class ScoringEngine:
                 "{\n"
                 '  "news_type": "policy|earnings|geopolitics|lawsuit|industry|announcement|hr",\n'
                 '  "sentiment": "positive|negative|neutral",\n'
-                '  "summary": "一句话总结(20字以内)",\n'
-                '  "market_insight": "市场影响分析(50字以内)。说明：谁受益/受损、是否有A股公司直接参与。如果没有A股公司直接参与，明确说明；如果有港股/美股等其他市场关联方也可提及。如果只是泛行业消息，从行业角度分析影响。"\n'
+                '  "summary": "新闻摘要，2-3句话，80字以内。不要只复述标题，要概括事件主体、动作、影响范围。",\n'
+                '  "market_insight": "AI点评，80-160字。说明直接利好/利空的公司或行业，解释影响路径、确定性和可能受益的供应商/上下游；如果没有A股公司直接参与，明确说明。"\n'
                 "}"
             )},
             {"role": "user", "content": text_input},
@@ -169,7 +169,7 @@ class ScoringEngine:
                 messages=messages,
                 response_format={"type": "json_object"},
                 temperature=0.1,
-                max_tokens=500,
+                max_tokens=700,
             )
             data = json.loads(resp.choices[0].message.content)
             return {
@@ -305,14 +305,21 @@ class ScoringEngine:
 
         # 2. AI解析（市场洞察 + 摘要）
         parsed = await self._parse_news(title, content)
+        summary = str(parsed.get("summary") or "")[:300]
         market_insight = parsed.get("market_insight", "")
 
         if not matched:
             logger.info(f"  新闻 #{news_id}: 未匹配到公司，跳过")
             # 仍然保存 market_insight
             await db.execute(
-                text("UPDATE news SET is_scored = TRUE, market_insight = :mi WHERE id = :nid"),
-                {"mi": market_insight[:500], "nid": news_id},
+                text("""
+                    UPDATE news
+                    SET is_scored = TRUE,
+                        summary = COALESCE(NULLIF(:summary, ''), summary),
+                        market_insight = :mi
+                    WHERE id = :nid
+                """),
+                {"summary": summary, "mi": market_insight[:500], "nid": news_id},
             )
             return 0
 
@@ -321,8 +328,14 @@ class ScoringEngine:
         if not scores:
             logger.info(f"  新闻 #{news_id}: AI评分返回空")
             await db.execute(
-                text("UPDATE news SET is_scored = TRUE, market_insight = :mi WHERE id = :nid"),
-                {"mi": market_insight[:500], "nid": news_id},
+                text("""
+                    UPDATE news
+                    SET is_scored = TRUE,
+                        summary = COALESCE(NULLIF(:summary, ''), summary),
+                        market_insight = :mi
+                    WHERE id = :nid
+                """),
+                {"summary": summary, "mi": market_insight[:500], "nid": news_id},
             )
             return 0
 
@@ -380,8 +393,15 @@ class ScoringEngine:
 
         # 标记新闻已评分（保存 market_insight）
         await db.execute(
-            text("UPDATE news SET is_scored = TRUE, news_type = :ntype, market_insight = :mi WHERE id = :nid"),
-            {"ntype": parsed.get("news_type", "announcement"), "nid": news_id, "mi": market_insight[:500]},
+            text("""
+                UPDATE news
+                SET is_scored = TRUE,
+                    news_type = :ntype,
+                    summary = COALESCE(NULLIF(:summary, ''), summary),
+                    market_insight = :mi
+                WHERE id = :nid
+            """),
+            {"ntype": parsed.get("news_type", "announcement"), "summary": summary, "nid": news_id, "mi": market_insight[:500]},
         )
 
         logger.info(f"  ✅ 新闻 #{news_id}: 匹配 {len(matched)} 家, 评分 {saved} 家")
