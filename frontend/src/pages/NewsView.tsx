@@ -5,9 +5,11 @@ import {
   ArrowUp,
   ExternalLink,
   Filter,
+  Network,
 } from 'lucide-react'
 import { api, NewsItem } from '@/api'
 import { Card } from '@/components/ui/card'
+import BlastChainModal from '@/components/BlastChainModal'
 
 const PAGE_SIZE = 40
 
@@ -363,8 +365,10 @@ function FilterPanel({
 
 function NewsRow({
   item,
+  onOpenMap,
 }: {
   item: NewsItem
+  onOpenMap: (item: NewsItem) => void
 }) {
   const tone = getTone(item)
   const color = getToneColor(tone)
@@ -373,6 +377,7 @@ function NewsRow({
   const brief = getNewsBrief(item)
   const insight = compactSentences(item.market_insight, 240)
   const hasImpactReasons = item.top_companies.some(company => Math.abs(company.score) >= 0.05 && company.reason)
+  const canOpenMap = item.top_companies.length > 0
 
   return (
     <article
@@ -402,6 +407,16 @@ function NewsRow({
               原文
               <ExternalLink size={11} />
             </a>
+          )}
+          {canOpenMap && (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 rounded-md border border-[#dbeafe] bg-[#f8fbff] px-1.5 py-0.5 text-[11px] font-[510] text-[#0f766e] transition-colors hover:bg-[#ecfeff]"
+              onClick={() => onOpenMap(item)}
+            >
+              <Network size={11} />
+              冲击地图
+            </button>
           )}
         </div>
         <h3 className="break-words text-[15px] font-semibold leading-[1.45] text-[#111827]">
@@ -478,6 +493,7 @@ export default function NewsView() {
   const [typeKey, setTypeKeyState] = useState('')
   const [threshold, setThreshold] = useState(0.01)
   const [offset, setOffset] = useState(0)
+  const [blastItem, setBlastItem] = useState<NewsItem | null>(null)
 
   const fetchNews = useCallback(async (src: string, type: string, off: number, append: boolean) => {
     if (!append) setLoading(true)
@@ -558,6 +574,7 @@ export default function NewsView() {
   }
 
   return (
+    <>
     <div className="mx-auto w-full max-w-[1180px] overflow-x-hidden px-3 py-4 sm:px-4 md:px-6 md:py-5 xl:px-8">
       {error && (
         <div className="mb-4 rounded-md border border-[#fed7aa] bg-[#fff7ed] px-3 py-2 text-sm text-[#c2410c]">
@@ -603,6 +620,7 @@ export default function NewsView() {
                         <div key={item.id} className={`animate-fade-in delay-${Math.min(idx % 10 + 1, 10)}`}>
                           <NewsRow
                             item={item}
+                            onOpenMap={setBlastItem}
                           />
                         </div>
                       ))}
@@ -641,5 +659,12 @@ export default function NewsView() {
         </main>
       </div>
     </div>
+    <BlastChainModal
+      open={!!blastItem}
+      onClose={() => setBlastItem(null)}
+      title={blastItem?.title || ''}
+      companies={blastItem?.top_companies || []}
+    />
+    </>
   )
 }
