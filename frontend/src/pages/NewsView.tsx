@@ -189,7 +189,7 @@ function CompanyLinkedText({ text, companies }: { text: string; companies: NewsI
           <Link
             key={`${company.code}-${index}`}
             to={`/company/${company.code}`}
-            className="font-semibold no-underline transition-colors hover:opacity-70"
+            className="rounded px-0.5 font-semibold no-underline transition-colors hover:bg-[#eff6ff] hover:text-[#1d4ed8]"
             style={{ color: companyColor }}
           >
             {part}
@@ -252,7 +252,7 @@ function CompanyImpactReasons({ companies }: { companies: NewsItem['top_companie
         <p key={company.code} className="break-words text-xs leading-5 text-[#4b5563]">
           <Link
             to={`/company/${company.code}`}
-            className="font-semibold no-underline hover:opacity-70"
+            className="rounded px-0.5 font-semibold no-underline transition-colors hover:bg-[#eff6ff] hover:text-[#1d4ed8]"
             style={{ color: company.score > 0 ? '#dc2626' : '#059669' }}
           >
             {company.short_name}
@@ -423,7 +423,6 @@ function NewsRow({
         )}
         {(insight || hasImpactReasons) && (
           <div className="mt-2 rounded-md border border-[#dbeafe] bg-[#f8fbff] px-3 py-2">
-            <p className="mb-1 text-[11px] font-semibold text-[#2563eb]">AI 点评</p>
             {insight && (
               <p className="break-words text-sm leading-6 text-[#374151]">
                 <CompanyLinkedText text={insight} companies={item.top_companies} />
@@ -451,7 +450,10 @@ function NewsRow({
         <div className="space-y-1.5">
           {item.top_companies.slice(0, 2).map(company => (
             <div key={company.code} className="flex items-center justify-between gap-2 text-xs">
-              <Link to={`/company/${company.code}`} className="truncate text-[#4b5563] no-underline hover:opacity-70">
+              <Link
+                to={`/company/${company.code}`}
+                className="min-w-0 truncate rounded border border-transparent px-1 py-0.5 font-[510] text-[#374151] no-underline transition-colors hover:border-[#bfdbfe] hover:bg-[#eff6ff] hover:text-[#1d4ed8]"
+              >
                 {company.short_name}
               </Link>
               <span className="font-semibold tabular-nums" style={{ color: company.score > 0 ? '#dc2626' : '#059669' }}>
