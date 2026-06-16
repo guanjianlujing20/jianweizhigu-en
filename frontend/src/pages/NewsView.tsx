@@ -69,7 +69,7 @@ const BRAND_BORDER = '#99f6e4'
 
 function clampThreshold(value: number) {
   if (!Number.isFinite(value)) return 0
-  return Math.min(1, Math.max(-1, value))
+  return Math.min(1, Math.max(0, value))
 }
 
 function getSourceName(code: string): string {
@@ -170,7 +170,7 @@ function ImpactOverview({
   onSelect: (id: number) => void
 }) {
   const rankedItems = [...items]
-    .sort((a, b) => getPrimaryScore(b) - getPrimaryScore(a))
+    .sort((a, b) => Math.abs(getPrimaryScore(b)) - Math.abs(getPrimaryScore(a)))
     .slice(0, 5)
   const positiveCount = items.filter(item => getTone(item) === 'positive').length
   const negativeCount = items.filter(item => getTone(item) === 'negative').length
@@ -203,7 +203,7 @@ function ImpactOverview({
           <div className="rounded-md bg-[#f9fafb] px-3 py-2">
             <p className="text-xs text-[#9ca3af]">最高影响</p>
             <p className="text-lg font-semibold tabular-nums text-[#111827]">
-              {rankedItems[0] ? getPrimaryScore(rankedItems[0]).toFixed(2) : '0.00'}
+              {rankedItems[0] ? Math.abs(getPrimaryScore(rankedItems[0])).toFixed(2) : '0.00'}
             </p>
           </div>
         </div>
@@ -305,20 +305,20 @@ function FilterPanel({
 
         <div>
           <div className="mb-2">
-            <label className="text-xs font-[510] text-[#6b7280]">新闻阈值</label>
+            <label className="text-xs font-[510] text-[#6b7280]">影响强度</label>
           </div>
           <input
             className="w-full accent-[#0f766e]"
             type="range"
-            min={-1}
+            min={0}
             max={1}
             step={0.01}
             value={threshold}
             onChange={e => setThreshold(clampThreshold(Number(e.target.value)))}
           />
           <div className="mt-1 flex justify-between text-[10px] text-[#9ca3af]">
-            <span>-1</span>
             <span>0</span>
+            <span>0.5</span>
             <span>1</span>
           </div>
         </div>
@@ -622,7 +622,7 @@ export default function NewsView() {
   }
 
   const filteredItems = useMemo(
-    () => items.filter(item => getPrimaryScore(item) >= threshold),
+    () => items.filter(item => Math.abs(getPrimaryScore(item)) >= threshold),
     [items, threshold]
   )
   const grouped = useMemo(() => groupByDay(filteredItems), [filteredItems])
@@ -697,7 +697,7 @@ export default function NewsView() {
               <Activity size={30} color="#d1d5db" className="mb-3" />
               <p>
                 {threshold > 0
-                  ? `暂无影响分 ≥ ${threshold.toFixed(2)} 的新闻`
+                  ? `暂无影响强度 ≥ ${threshold.toFixed(2)} 的新闻`
                   : sourceCode
                     ? `「${getSourceName(sourceCode)}」暂无评分新闻`
                     : '暂无评分新闻'}
