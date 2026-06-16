@@ -160,91 +160,6 @@ function ImpactPill({ item }: { item: NewsItem }) {
   )
 }
 
-function ImpactOverview({
-  items,
-  selectedId,
-  onSelect,
-}: {
-  items: NewsItem[]
-  selectedId: number | null
-  onSelect: (id: number) => void
-}) {
-  const rankedItems = [...items]
-    .sort((a, b) => Math.abs(getPrimaryScore(b)) - Math.abs(getPrimaryScore(a)))
-    .slice(0, 5)
-  const positiveCount = items.filter(item => getTone(item) === 'positive').length
-  const negativeCount = items.filter(item => getTone(item) === 'negative').length
-  const neutralCount = Math.max(0, items.length - positiveCount - negativeCount)
-  const impactedCompanies = items.reduce((sum, item) => sum + item.impact_count, 0)
-
-  return (
-    <section className="mb-4 overflow-hidden rounded-lg border border-[#dbeafe] bg-white">
-      <div className="flex flex-col gap-3 border-b border-[#f0f0f0] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          <Activity size={16} color={BRAND} />
-          <span className="text-sm font-semibold text-[#0f172a]">重点新闻</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6b7280]">
-          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#dc2626]" />利好 {positiveCount}</span>
-          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#059669]" />利空 {negativeCount}</span>
-          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#6b7280]" />中性 {neutralCount}</span>
-        </div>
-      </div>
-      <div className="grid gap-4 px-4 py-4 lg:grid-cols-[180px_minmax(0,1fr)]">
-        <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
-          <div className="rounded-md bg-[#f9fafb] px-3 py-2">
-            <p className="text-xs text-[#9ca3af]">新闻</p>
-            <p className="text-lg font-semibold tabular-nums text-[#111827]">{items.length}</p>
-          </div>
-          <div className="rounded-md bg-[#f9fafb] px-3 py-2">
-            <p className="text-xs text-[#9ca3af]">关联</p>
-            <p className="text-lg font-semibold tabular-nums text-[#111827]">{impactedCompanies}</p>
-          </div>
-          <div className="rounded-md bg-[#f9fafb] px-3 py-2">
-            <p className="text-xs text-[#9ca3af]">最高影响</p>
-            <p className="text-lg font-semibold tabular-nums text-[#111827]">
-              {rankedItems[0] ? Math.abs(getPrimaryScore(rankedItems[0])).toFixed(2) : '0.00'}
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          {rankedItems.length === 0 ? (
-            <p className="rounded-md bg-[#f9fafb] px-3 py-4 text-sm text-[#9ca3af]">当前筛选下暂无重点新闻</p>
-          ) : rankedItems.map(item => {
-            const tone = getTone(item)
-            const color = getToneColor(tone)
-            const selected = selectedId === item.id
-            const { timeLabel } = formatTime(item.published_at)
-            const primary = getPrimaryImpact(item)
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className="grid w-full min-w-0 grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-3 rounded-md border px-3 py-2 text-left transition-colors hover:bg-[#f9fafb]"
-                style={{ borderColor: selected ? color : '#f0f0f0', boxShadow: selected ? `inset 3px 0 0 ${color}` : 'none' }}
-                onClick={() => onSelect(item.id)}
-                title={item.title}
-              >
-                <span className="font-mono text-xs font-semibold tabular-nums text-[#6b7280]">{timeLabel}</span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-[510] text-[#111827]">{item.title}</span>
-                  <span className="mt-0.5 block truncate text-xs text-[#9ca3af]">
-                    {primary ? `${primary.short_name} ${primary.score > 0 ? '+' : ''}${primary.score.toFixed(1)}` : '暂无公司评分'} · 关联 {item.impact_count} 家
-                  </span>
-                </span>
-                <span className="rounded-md px-2 py-1 text-xs font-semibold tabular-nums" style={{ color, background: `${color}12` }}>
-                  {getToneLabel(tone)}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-    </section>
-  )
-}
-
 function FilterPanel({
   sourceCode,
   setSourceCode,
@@ -690,8 +605,6 @@ export default function NewsView() {
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <main className="min-w-0">
-          <ImpactOverview items={filteredItems} selectedId={selectedItem?.id ?? null} onSelect={setSelectedId} />
-
           {filteredItems.length === 0 ? (
             <Card className="flex min-h-[260px] flex-col items-center justify-center border-[#e5e7eb] bg-white text-sm text-[#9ca3af]">
               <Activity size={30} color="#d1d5db" className="mb-3" />
