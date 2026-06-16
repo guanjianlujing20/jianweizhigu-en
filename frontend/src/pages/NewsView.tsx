@@ -7,8 +7,6 @@ import {
   ExternalLink,
   Filter,
   Network,
-  Radio,
-  SlidersHorizontal,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react'
@@ -548,7 +546,7 @@ function ImpactInspector({
           <h2 className="break-words text-base font-semibold leading-[1.55] text-[#111827]">{item.title}</h2>
           <div className="mt-4 flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-md" style={{ background: `${color}12`, color }}>
-              {tone === 'positive' ? <TrendingUp size={20} /> : tone === 'negative' ? <TrendingDown size={20} /> : <Radio size={20} />}
+              {tone === 'positive' ? <TrendingUp size={20} /> : tone === 'negative' ? <TrendingDown size={20} /> : <Activity size={20} />}
             </div>
             <div>
               <p className="text-xs text-[#9ca3af]">最大冲击</p>
@@ -731,24 +729,6 @@ export default function NewsView() {
 
   return (
     <div className="mx-auto w-full max-w-[1480px] overflow-x-hidden px-3 py-4 sm:px-4 md:px-6 md:py-5 xl:px-8">
-      <div className="mb-4 flex min-w-0 flex-col gap-3 border-b border-[#e5e7eb] pb-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <div className="mb-2 flex items-center gap-2 text-xs font-[510] text-[#6b7280]">
-            <Radio size={14} />
-            实时新闻
-          </div>
-          <h1 className="text-2xl font-semibold tracking-normal text-[#111827]">新闻影响流</h1>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-[#6b7280]">
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#e5e7eb] px-2 py-1">
-            <SlidersHorizontal size={13} />
-            阈值 {threshold.toFixed(2)}
-          </span>
-          <span className="shrink-0 rounded-md border border-[#e5e7eb] px-2 py-1">显示 {filteredItems.length}</span>
-          <span className="shrink-0 rounded-md border border-[#e5e7eb] px-2 py-1">总计 {total}</span>
-        </div>
-      </div>
-
       {error && (
         <div className="mb-4 rounded-md border border-[#fed7aa] bg-[#fff7ed] px-3 py-2 text-sm text-[#c2410c]">
           {error}
