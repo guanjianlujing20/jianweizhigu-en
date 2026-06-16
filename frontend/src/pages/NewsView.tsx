@@ -63,7 +63,6 @@ const NEWS_TYPE_LABELS: Record<string, string> = {
 
 type ImpactTone = 'positive' | 'negative' | 'neutral'
 
-const THRESHOLD_PRESETS = [-1, -0.5, 0, 0.5, 1]
 const BRAND = '#0f766e'
 const BRAND_SOFT = '#ccfbf1'
 const BRAND_BORDER = '#99f6e4'
@@ -305,36 +304,8 @@ function FilterPanel({
         </div>
 
         <div>
-          <div className="mb-1 flex items-center justify-between gap-3">
+          <div className="mb-2">
             <label className="text-xs font-[510] text-[#6b7280]">新闻阈值</label>
-            <div className="flex items-center gap-1">
-              <input
-                type="number"
-                min={-1}
-                max={1}
-                step={0.01}
-                value={threshold.toFixed(2)}
-                onChange={e => setThreshold(clampThreshold(Number(e.target.value)))}
-                className="h-7 w-16 rounded-md border border-[#e5e7eb] bg-white px-2 text-right text-xs font-semibold tabular-nums text-[#111827] outline-none"
-              />
-            </div>
-          </div>
-          <div className="mb-2 grid grid-cols-5 gap-1.5">
-            {THRESHOLD_PRESETS.map(value => (
-              <button
-                key={value}
-                type="button"
-                className="h-7 rounded-md border text-[11px] font-[510] tabular-nums transition-colors"
-                style={{
-                  background: Math.abs(threshold - value) < 0.001 ? BRAND_SOFT : '#fff',
-                  borderColor: Math.abs(threshold - value) < 0.001 ? BRAND_BORDER : '#e5e7eb',
-                  color: Math.abs(threshold - value) < 0.001 ? BRAND : '#6b7280',
-                }}
-                onClick={() => setThreshold(value)}
-              >
-                {value.toFixed(2)}
-              </button>
-            ))}
           </div>
           <input
             className="w-full accent-[#0f766e]"
