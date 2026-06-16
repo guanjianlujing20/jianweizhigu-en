@@ -44,7 +44,7 @@ export default function DailyView() {
       <h2 className="text-lg font-[510] mb-1" style={{ color: '#111' }}>日报</h2>
       <p className="text-xs mb-4" style={{ color: '#9ca3af' }}>
         {new Date(data.date).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' }).replace('年', '').replace(' ', '')}
-        {' '}· 每日新闻冲击波综述
+        {' '}· 每日新闻影响综述
       </p>
 
       {/* 概览卡片 */}
@@ -86,7 +86,7 @@ export default function DailyView() {
         </div>
         <p className="text-xs mt-2" style={{ color: '#9ca3af' }}>
           平均评分: <span className="font-medium" style={{ color: data.avg_score > 0 ? '#dc2626' : '#059669' }}>{data.avg_score > 0 ? '+' : ''}{data.avg_score}</span>
-          · 加权冲击强度: <span className="font-medium" style={{ color: '#5e6ad2' }}>{data.top_companies.reduce((s, c) => s + Math.abs(c.total_impact), 0).toFixed(1)}</span>
+          · 加权影响强度: <span className="font-medium" style={{ color: '#5e6ad2' }}>{data.top_companies.reduce((s, c) => s + Math.abs(c.total_impact), 0).toFixed(1)}</span>
         </p>
       </Card>
 
@@ -107,7 +107,7 @@ export default function DailyView() {
                 </p>
                 <div className="flex items-center gap-3 mt-1.5">
                   <span className="text-[10px]" style={{ color: '#9ca3af' }}>{n.source_code}</span>
-                  <span className="text-[10px] font-bold" style={{ color: '#d97706' }}>冲击波 {n.impact_count} 家</span>
+                  <span className="text-[10px] font-bold" style={{ color: '#d97706' }}>关联 {n.impact_count} 家</span>
                   <span className="text-[10px] font-bold" style={{ color: '#5e6ad2' }}>强度 {n.total_power}</span>
                 </div>
               </div>

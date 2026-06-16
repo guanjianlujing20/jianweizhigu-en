@@ -89,7 +89,7 @@ export default function Company() {
           <span className="text-lg font-bold" style={{ color: dashboard.total_score >= 0 ? '#dc2626' : '#059669' }}>
             {dashboard.total_score >= 0 ? '+' : ''}{dashboard.total_score.toFixed(2)}
           </span>
-          <span className="text-xs" style={{ color: '#9ca3af' }}>累计冲击</span>
+          <span className="text-xs" style={{ color: '#9ca3af' }}>累计影响</span>
         </div>
       </Card>
 
@@ -111,7 +111,7 @@ export default function Company() {
                   {n.published_at ? new Date(n.published_at).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
                 </span>
                 <span className="flex-1" />
-                <span className="text-[10px]" style={{ color: n.is_direct ? '#d97706' : '#9ca3af' }}>{n.is_direct ? '直接' : '波及'}</span>
+                <span className="text-[10px]" style={{ color: n.is_direct ? '#d97706' : '#9ca3af' }}>{n.is_direct ? '直接' : '间接'}</span>
               </div>
               <p className="text-[13px] leading-relaxed" style={{ color: '#374151' }}>
                 {n.url && n.url.startsWith('http') ? (

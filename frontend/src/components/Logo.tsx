@@ -48,7 +48,7 @@ export default function Logo({ className = '', size = 'base', showSubtitle = fal
           className="font-normal leading-none"
           style={{ fontSize: '10px', color: '#9ca3af', letterSpacing: '0.05em', marginTop: '5px' }}
         >
-          新闻冲击波量化系统
+          新闻影响评分系统
         </span>
       )}
     </div>
