@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import {
   Activity,
   ArrowUp,
-  BarChart3,
   Clock3,
   ExternalLink,
   Filter,
@@ -65,6 +64,13 @@ const NEWS_TYPE_LABELS: Record<string, string> = {
 }
 
 type ImpactTone = 'positive' | 'negative' | 'neutral'
+
+const THRESHOLD_PRESETS = [0, 0.05, 0.1, 0.3, 0.5]
+
+function clampThreshold(value: number) {
+  if (!Number.isFinite(value)) return 0
+  return Math.min(1, Math.max(0, value))
+}
 
 function getSourceName(code: string): string {
   if (WALLSTREETCN_CODES.includes(code)) return '华尔街见闻'
@@ -155,7 +161,7 @@ function ImpactPill({ item }: { item: NewsItem }) {
   )
 }
 
-function ImpactAxis({
+function ImpactOverview({
   items,
   selectedId,
   onSelect,
@@ -164,62 +170,76 @@ function ImpactAxis({
   selectedId: number | null
   onSelect: (id: number) => void
 }) {
-  const axisItems = items.slice(0, 30)
+  const rankedItems = [...items]
+    .sort((a, b) => getMaxScore(b) - getMaxScore(a))
+    .slice(0, 5)
+  const positiveCount = items.filter(item => getTone(item) === 'positive').length
+  const negativeCount = items.filter(item => getTone(item) === 'negative').length
+  const neutralCount = Math.max(0, items.length - positiveCount - negativeCount)
+  const impactedCompanies = items.reduce((sum, item) => sum + item.impact_count, 0)
 
   return (
     <section className="mb-4 overflow-hidden rounded-lg border border-[#e5e7eb] bg-white">
       <div className="flex flex-col gap-3 border-b border-[#f0f0f0] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
           <Activity size={16} color="#111827" />
-          <span className="text-sm font-semibold text-[#111827]">冲击轴</span>
+          <span className="text-sm font-semibold text-[#111827]">重点冲击</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6b7280]">
-          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#dc2626]" />利好</span>
-          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#059669]" />利空</span>
-          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#6b7280]" />中性</span>
+          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#dc2626]" />利好 {positiveCount}</span>
+          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#059669]" />利空 {negativeCount}</span>
+          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#6b7280]" />中性 {neutralCount}</span>
         </div>
       </div>
-      <div className="px-4 py-4">
-        <div className="mb-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 text-[11px] font-[510] text-[#9ca3af]">
-          <span>利空</span>
-          <div className="h-1.5 rounded-full bg-[linear-gradient(90deg,#059669_0%,#e5e7eb_50%,#dc2626_100%)]" />
-          <span>利好</span>
+      <div className="grid gap-4 px-4 py-4 lg:grid-cols-[180px_minmax(0,1fr)]">
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
+          <div className="rounded-md bg-[#f9fafb] px-3 py-2">
+            <p className="text-xs text-[#9ca3af]">新闻</p>
+            <p className="text-lg font-semibold tabular-nums text-[#111827]">{items.length}</p>
+          </div>
+          <div className="rounded-md bg-[#f9fafb] px-3 py-2">
+            <p className="text-xs text-[#9ca3af]">波及</p>
+            <p className="text-lg font-semibold tabular-nums text-[#111827]">{impactedCompanies}</p>
+          </div>
+          <div className="rounded-md bg-[#f9fafb] px-3 py-2">
+            <p className="text-xs text-[#9ca3af]">最高</p>
+            <p className="text-lg font-semibold tabular-nums text-[#111827]">
+              {rankedItems[0] ? getMaxScore(rankedItems[0]).toFixed(2) : '0.00'}
+            </p>
+          </div>
         </div>
-        <div className="relative overflow-x-auto pb-1">
-          <div className="absolute left-0 right-0 top-[30px] h-px bg-[#e5e7eb]" />
-          <div className="flex min-h-[74px] items-start gap-1.5">
-          {axisItems.map(item => {
+
+        <div className="space-y-2">
+          {rankedItems.length === 0 ? (
+            <p className="rounded-md bg-[#f9fafb] px-3 py-4 text-sm text-[#9ca3af]">当前筛选下暂无可排序新闻</p>
+          ) : rankedItems.map(item => {
             const tone = getTone(item)
             const color = getToneColor(tone)
-            const maxScore = getMaxScore(item)
-            const size = Math.max(10, Math.min(26, 9 + item.impact_count * 1.3 + maxScore * 8))
             const selected = selectedId === item.id
             const { timeLabel } = formatTime(item.published_at)
+            const primary = getPrimaryImpact(item)
             return (
               <button
                 key={item.id}
                 type="button"
-                className="relative flex w-14 shrink-0 flex-col items-center gap-1 rounded-md px-1 py-1 outline-none transition-colors hover:bg-[#f9fafb]"
+                className="grid w-full min-w-0 grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-3 rounded-md border px-3 py-2 text-left transition-colors hover:bg-[#f9fafb]"
+                style={{ borderColor: selected ? color : '#f0f0f0', boxShadow: selected ? `inset 3px 0 0 ${color}` : 'none' }}
                 onClick={() => onSelect(item.id)}
                 title={item.title}
               >
-                <span className="h-4 w-px bg-[#e5e7eb]" />
-                <span
-                  className="relative z-10 rounded-full transition-transform"
-                  style={{
-                    width: size,
-                    height: size,
-                    background: color,
-                    opacity: 0.42 + Math.min(maxScore, 1) * 0.5,
-                    boxShadow: selected ? `0 0 0 4px ${color}18, 0 0 0 1px ${color}` : 'none',
-                    transform: selected ? 'scale(1.08)' : 'scale(1)',
-                  }}
-                />
-                <span className="text-[10px] tabular-nums text-[#9ca3af]">{timeLabel}</span>
+                <span className="font-mono text-xs font-semibold tabular-nums text-[#6b7280]">{timeLabel}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-[510] text-[#111827]">{item.title}</span>
+                  <span className="mt-0.5 block truncate text-xs text-[#9ca3af]">
+                    {primary ? `${primary.short_name} ${primary.score > 0 ? '+' : ''}${primary.score.toFixed(1)}` : '暂无公司评分'} · 波及 {item.impact_count} 家
+                  </span>
+                </span>
+                <span className="rounded-md px-2 py-1 text-xs font-semibold tabular-nums" style={{ color, background: `${color}12` }}>
+                  {getToneLabel(tone)}
+                </span>
               </button>
             )
           })}
-          </div>
         </div>
       </div>
     </section>
@@ -248,33 +268,51 @@ function FilterPanel({
   hidden: number
 }) {
   return (
-    <aside className="min-w-0 space-y-4 xl:sticky xl:top-5 xl:self-start">
-      <Card className="border-[#e5e7eb] bg-white p-4">
-        <div className="mb-4 flex items-center gap-2">
+    <section className="mb-5 rounded-lg border border-[#e5e7eb] bg-white p-4">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center gap-2">
           <Filter size={16} color="#111827" />
           <h2 className="text-sm font-semibold text-[#111827]">筛选</h2>
         </div>
+        <div className="grid grid-cols-3 gap-2 text-center sm:w-[320px]">
+          <div className="rounded-md bg-[#f9fafb] px-2 py-1.5">
+            <p className="text-sm font-semibold tabular-nums text-[#111827]">{visible}</p>
+            <p className="text-[11px] text-[#9ca3af]">显示</p>
+          </div>
+          <div className="rounded-md bg-[#f9fafb] px-2 py-1.5">
+            <p className="text-sm font-semibold tabular-nums text-[#111827]">{hidden}</p>
+            <p className="text-[11px] text-[#9ca3af]">隐藏</p>
+          </div>
+          <div className="rounded-md bg-[#f9fafb] px-2 py-1.5">
+            <p className="text-sm font-semibold tabular-nums text-[#111827]">{total}</p>
+            <p className="text-[11px] text-[#9ca3af]">总量</p>
+          </div>
+        </div>
+      </div>
 
-        <label className="mb-1 block text-xs font-[510] text-[#6b7280]">信源</label>
-        <select
-          className="mb-4 h-9 w-full rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 text-sm text-[#111827] outline-none"
-          value={sourceCode}
-          onChange={e => setSourceCode(e.target.value)}
-        >
-          <option value="">全部信源</option>
-          {SOURCE_OPTIONS.map(opt => (
-            <option key={opt.code} value={opt.code}>{opt.name}</option>
-          ))}
-        </select>
+      <div className="grid gap-4 xl:grid-cols-[220px_minmax(0,1fr)_360px]">
+        <div>
+          <label className="mb-1 block text-xs font-[510] text-[#6b7280]">信源</label>
+          <select
+            className="h-9 w-full rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 text-sm text-[#111827] outline-none"
+            value={sourceCode}
+            onChange={e => setSourceCode(e.target.value)}
+          >
+            <option value="">全部信源</option>
+            {SOURCE_OPTIONS.map(opt => (
+              <option key={opt.code} value={opt.code}>{opt.name}</option>
+            ))}
+          </select>
+        </div>
 
-        <div className="mb-4">
-          <label className="mb-2 block text-xs font-[510] text-[#6b7280]">类型</label>
-          <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+        <div>
+          <label className="mb-1 block text-xs font-[510] text-[#6b7280]">类型</label>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
             {NEWS_TYPES.map(t => (
               <button
                 key={t.key}
                 type="button"
-                className="h-8 min-w-0 truncate rounded-md border px-2 text-xs font-[510] transition-colors"
+                className="h-9 min-w-0 truncate rounded-md border px-2 text-xs font-[510] transition-colors"
                 style={{
                   background: typeKey === t.key ? '#111827' : '#fff',
                   borderColor: typeKey === t.key ? '#111827' : '#e5e7eb',
@@ -289,9 +327,37 @@ function FilterPanel({
         </div>
 
         <div>
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-1 flex items-center justify-between gap-3">
             <label className="text-xs font-[510] text-[#6b7280]">冲击阈值</label>
-            <span className="text-xs font-semibold tabular-nums text-[#111827]">≥ {threshold.toFixed(2)}</span>
+            <div className="flex items-center gap-1">
+              <span className="text-xs text-[#9ca3af]">≥</span>
+              <input
+                type="number"
+                min={0}
+                max={1}
+                step={0.01}
+                value={threshold.toFixed(2)}
+                onChange={e => setThreshold(clampThreshold(Number(e.target.value)))}
+                className="h-7 w-16 rounded-md border border-[#e5e7eb] bg-white px-2 text-right text-xs font-semibold tabular-nums text-[#111827] outline-none"
+              />
+            </div>
+          </div>
+          <div className="mb-2 grid grid-cols-5 gap-1.5">
+            {THRESHOLD_PRESETS.map(value => (
+              <button
+                key={value}
+                type="button"
+                className="h-7 rounded-md border text-[11px] font-[510] tabular-nums transition-colors"
+                style={{
+                  background: Math.abs(threshold - value) < 0.001 ? '#111827' : '#fff',
+                  borderColor: Math.abs(threshold - value) < 0.001 ? '#111827' : '#e5e7eb',
+                  color: Math.abs(threshold - value) < 0.001 ? '#fff' : '#6b7280',
+                }}
+                onClick={() => setThreshold(value)}
+              >
+                {value.toFixed(2)}
+              </button>
+            ))}
           </div>
           <input
             className="w-full accent-[#111827]"
@@ -300,46 +366,21 @@ function FilterPanel({
             max={1}
             step={0.01}
             value={threshold}
-            onChange={e => setThreshold(Number(e.target.value))}
+            onChange={e => setThreshold(clampThreshold(Number(e.target.value)))}
           />
-          <div className="mt-2 flex h-2 overflow-hidden rounded-full border border-[#e5e7eb]">
-            <div className="flex-1 bg-[#059669]" />
-            <div className="w-[2px] bg-white" />
-            <div className="flex-1 bg-[#dc2626]" />
-          </div>
         </div>
-      </Card>
+      </div>
 
-      <Card className="border-[#e5e7eb] bg-white p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <BarChart3 size={16} color="#111827" />
-          <h2 className="text-sm font-semibold text-[#111827]">结果</h2>
-        </div>
-        <div className="grid grid-cols-3 gap-1.5 text-center sm:gap-2">
-          <div className="rounded-md bg-[#f9fafb] px-2 py-2">
-            <p className="text-base font-semibold tabular-nums text-[#111827]">{visible}</p>
-            <p className="text-[11px] text-[#9ca3af]">显示</p>
-          </div>
-          <div className="rounded-md bg-[#f9fafb] px-2 py-2">
-            <p className="text-base font-semibold tabular-nums text-[#111827]">{hidden}</p>
-            <p className="text-[11px] text-[#9ca3af]">隐藏</p>
-          </div>
-          <div className="rounded-md bg-[#f9fafb] px-2 py-2">
-            <p className="text-base font-semibold tabular-nums text-[#111827]">{total}</p>
-            <p className="text-[11px] text-[#9ca3af]">总量</p>
-          </div>
-        </div>
-        {hidden > 0 && (
-          <button
-            type="button"
-            className="mt-3 h-8 w-full rounded-md border border-[#e5e7eb] text-xs font-[510] text-[#4b5563] transition-colors hover:bg-[#f9fafb]"
-            onClick={() => setThreshold(0)}
-          >
-            显示全部
-          </button>
-        )}
-      </Card>
-    </aside>
+      {hidden > 0 && (
+        <button
+          type="button"
+          className="mt-3 h-8 rounded-md border border-[#e5e7eb] px-3 text-xs font-[510] text-[#4b5563] transition-colors hover:bg-[#f9fafb]"
+          onClick={() => setThreshold(0)}
+        >
+          显示隐藏的 {hidden} 条
+        </button>
+      )}
+    </section>
   )
 }
 
@@ -358,11 +399,9 @@ function NewsRow({
   const { timeLabel } = formatTime(item.published_at)
 
   return (
-    <button
-      type="button"
+    <article
       className="grid w-full min-w-0 grid-cols-[52px_minmax(0,1fr)] gap-2 rounded-lg border bg-white p-0 text-left transition-colors hover:border-[#d1d5db] sm:grid-cols-[68px_minmax(0,1fr)] md:grid-cols-[72px_minmax(0,1fr)_164px]"
       style={{ borderColor: selected ? color : '#e5e7eb', boxShadow: selected ? `inset 3px 0 0 ${color}` : 'none' }}
-      onClick={onSelect}
     >
       <div className="flex flex-col items-end gap-2 border-r border-[#f0f0f0] px-2 py-3 sm:px-3 sm:py-4">
         <span className="font-mono text-xs font-semibold tabular-nums text-[#111827] sm:text-sm">{timeLabel}</span>
@@ -377,9 +416,29 @@ function NewsRow({
               {NEWS_TYPE_LABELS[item.news_type] || item.news_type}
             </span>
           )}
+          {item.url && item.url.startsWith('http') && (
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-md border border-[#e5e7eb] px-1.5 py-0.5 text-[11px] font-[510] text-[#6b7280] no-underline transition-colors hover:bg-[#f9fafb]"
+            >
+              原文
+              <ExternalLink size={11} />
+            </a>
+          )}
         </div>
         <h3 className="break-words text-[15px] font-semibold leading-[1.45] text-[#111827]">
-          {truncateText(item.title, 96)}
+          {item.url && item.url.startsWith('http') ? (
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#111827] no-underline transition-colors hover:text-[#2563eb]"
+            >
+              {truncateText(item.title, 96)}
+            </a>
+          ) : truncateText(item.title, 96)}
         </h3>
         {item.market_insight && (
           <p className="mt-1.5 line-clamp-2 break-words text-sm leading-6 text-[#4b5563]">
@@ -387,16 +446,40 @@ function NewsRow({
           </p>
         )}
         {primary && (
-          <p className="mt-2 line-clamp-1 text-xs text-[#9ca3af]">
-            {primary.short_name}：{truncateText(primary.reason, 58)}
-          </p>
+          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
+            {item.top_companies.slice(0, 4).map(company => (
+              <Link
+                key={company.code}
+                to={`/company/${company.code}`}
+                className="inline-flex max-w-full items-center gap-1 rounded-md border px-2 py-0.5 text-xs no-underline transition-colors hover:bg-[#f9fafb]"
+                style={{
+                  color: company.score > 0 ? '#dc2626' : company.score < 0 ? '#059669' : '#6b7280',
+                  borderColor: company.score > 0 ? 'rgba(220,38,38,0.18)' : company.score < 0 ? 'rgba(5,150,105,0.18)' : '#e5e7eb',
+                  background: company.score > 0 ? 'rgba(220,38,38,0.04)' : company.score < 0 ? 'rgba(5,150,105,0.04)' : '#fff',
+                }}
+              >
+                <span className="truncate">{company.short_name}</span>
+                <span className="shrink-0 font-semibold tabular-nums">{company.score > 0 ? '+' : ''}{company.score.toFixed(1)}</span>
+              </Link>
+            ))}
+            {item.impact_count > 4 && (
+              <span className="text-xs text-[#9ca3af]">+{item.impact_count - 4}</span>
+            )}
+          </div>
         )}
         {primary && (
-          <div className="mt-3 flex items-center justify-between gap-3 rounded-md bg-[#f9fafb] px-2.5 py-2 md:hidden">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-[#f9fafb] px-2.5 py-2 md:hidden">
             <span className="min-w-0 truncate text-xs font-[510] text-[#6b7280]">波及 {item.impact_count} 家</span>
             <span className="shrink-0 text-xs font-semibold tabular-nums" style={{ color }}>
               {getToneLabel(tone)} {primary.score > 0 ? '+' : ''}{primary.score.toFixed(1)}
             </span>
+            <button
+              type="button"
+              className="h-7 rounded-md border border-[#e5e7eb] bg-white px-2 text-xs font-[510] text-[#4b5563]"
+              onClick={onSelect}
+            >
+              分析
+            </button>
           </div>
         )}
       </div>
@@ -417,8 +500,15 @@ function NewsRow({
           ))}
         </div>
         <div className="mt-2 text-xs text-[#9ca3af]">波及 {item.impact_count} 家</div>
+        <button
+          type="button"
+          className="mt-3 h-8 w-full rounded-md border border-[#e5e7eb] text-xs font-[510] text-[#4b5563] transition-colors hover:bg-[#f9fafb]"
+          onClick={onSelect}
+        >
+          {selected ? '正在分析' : '查看分析'}
+        </button>
       </div>
-    </button>
+    </article>
   )
 }
 
@@ -640,14 +730,14 @@ export default function NewsView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1760px] overflow-x-hidden px-3 py-4 sm:px-4 md:px-6 md:py-5 xl:px-8">
-      <div className="mb-5 flex min-w-0 flex-col gap-3 border-b border-[#e5e7eb] pb-4 lg:flex-row lg:items-end lg:justify-between">
+    <div className="mx-auto w-full max-w-[1480px] overflow-x-hidden px-3 py-4 sm:px-4 md:px-6 md:py-5 xl:px-8">
+      <div className="mb-4 flex min-w-0 flex-col gap-3 border-b border-[#e5e7eb] pb-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <div className="mb-2 flex items-center gap-2 text-xs font-[510] text-[#6b7280]">
             <Radio size={14} />
-            实时新闻冲击
+            实时新闻
           </div>
-          <h1 className="text-2xl font-semibold tracking-normal text-[#111827]">冲击工作台</h1>
+          <h1 className="text-2xl font-semibold tracking-normal text-[#111827]">新闻影响流</h1>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-[#6b7280]">
           <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#e5e7eb] px-2 py-1">
@@ -665,21 +755,21 @@ export default function NewsView() {
         </div>
       )}
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[260px_minmax(0,1fr)_360px] xl:gap-5">
-        <FilterPanel
-          sourceCode={sourceCode}
-          setSourceCode={setSourceCode}
-          typeKey={typeKey}
-          setTypeKey={setTypeKey}
-          threshold={threshold}
-          setThreshold={setThreshold}
-          total={total}
-          visible={filteredItems.length}
-          hidden={hiddenCount}
-        />
+      <FilterPanel
+        sourceCode={sourceCode}
+        setSourceCode={setSourceCode}
+        typeKey={typeKey}
+        setTypeKey={setTypeKey}
+        threshold={threshold}
+        setThreshold={setThreshold}
+        total={total}
+        visible={filteredItems.length}
+        hidden={hiddenCount}
+      />
 
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <main className="min-w-0">
-          <ImpactAxis items={filteredItems} selectedId={selectedItem?.id ?? null} onSelect={setSelectedId} />
+          <ImpactOverview items={filteredItems} selectedId={selectedItem?.id ?? null} onSelect={setSelectedId} />
 
           {filteredItems.length === 0 ? (
             <Card className="flex min-h-[260px] flex-col items-center justify-center border-[#e5e7eb] bg-white text-sm text-[#9ca3af]">
@@ -747,7 +837,9 @@ export default function NewsView() {
           )}
         </main>
 
-        <ImpactInspector item={selectedItem} onOpenMap={setBlastItem} />
+        <div className="hidden xl:block">
+          <ImpactInspector item={selectedItem} onOpenMap={setBlastItem} />
+        </div>
       </div>
 
       <BlastChainModal
