@@ -1,69 +1,81 @@
 import { Outlet, NavLink } from 'react-router-dom'
+import {
+  ArrowUpRight,
+  Building2,
+  CalendarDays,
+  Database,
+  Info,
+  MessageSquare,
+  Newspaper,
+  type LucideIcon,
+} from 'lucide-react'
 import Logo from './Logo'
 
-const navItems = [
-  { path: '/', label: '新闻', desc: '新闻视角' },
-  { path: '/market', label: '市场', desc: '公司视角' },
-  { path: '/daily', label: '日报', desc: '每日综述' },
-  { path: '/about', label: '关于', desc: '关于见微知股' },
-  { path: '/feedback', label: '反馈', desc: '意见与建议' },
-  { path: '/sources', label: '信源', desc: '数据来源' },
+const navItems: Array<{ path: string; label: string; desc: string; icon: LucideIcon }> = [
+  { path: '/', label: '新闻', desc: '新闻视角', icon: Newspaper },
+  { path: '/market', label: '市场', desc: '公司视角', icon: Building2 },
+  { path: '/daily', label: '日报', desc: '每日综述', icon: CalendarDays },
+  { path: '/about', label: '关于', desc: '关于见微知股', icon: Info },
+  { path: '/feedback', label: '反馈', desc: '意见与建议', icon: MessageSquare },
+  { path: '/sources', label: '信源', desc: '数据来源', icon: Database },
 ]
 
 export default function Layout() {
   return (
-    <div className="flex min-h-screen w-full min-w-0 overflow-x-hidden" style={{ background: '#f5f5f5' }}>
+    <div className="flex min-h-screen w-full min-w-0 overflow-x-hidden" style={{ background: '#f6f8fa' }}>
       {/* Left Sidebar */}
-      <aside className="hidden md:flex flex-col w-[200px] shrink-0 h-screen sticky top-0"
-        style={{ background: '#ffffff', borderRight: '1px solid #e8e8e8' }}>
+      <aside className="hidden md:flex h-screen w-[216px] shrink-0 flex-col sticky top-0"
+        style={{ background: '#ffffff', borderRight: '1px solid #e5e7eb' }}>
 
-        {/* Logo — sidebar brand container */}
-        <div className="flex items-center justify-center mx-auto w-full min-h-[100px] px-3 py-4"
-          style={{ borderBottom: '1px solid #f0f0f0' }}>
-          <div
-            className="flex items-center justify-center w-full max-w-[190px] mx-auto px-[18px] py-[25px]"
-            style={{
-              borderRadius: '14px',
-              border: '1px solid #eeeeee',
-              background: '#fafafa',
-            }}
-          >
-            <Logo size="lg" />
-          </div>
+        {/* Logo */}
+        <div className="flex min-h-[88px] w-full items-center px-5"
+          style={{ borderBottom: '1px solid #eef2f7' }}>
+          <Logo size="base" />
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 py-3 px-2 space-y-0.5">
-          {navItems.map(item => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.path === '/'}
-              className={({ isActive }) =>
-                `flex flex-col gap-0 px-3 py-3 rounded-lg text-base transition-all no-underline ${
-                  isActive ? 'font-medium' : ''
-                }`
-              }
-              style={({ isActive }) => ({
-                color: isActive ? '#111' : '#6b7280',
-                background: isActive ? '#f0f0f0' : 'transparent',
-              })}
-            >
-              <span className="text-base">{item.label}</span>
-              <span className="text-sm" style={{ color: 'inherit', opacity: 0.5 }}>{item.desc}</span>
-            </NavLink>
-          ))}
+        <nav className="flex-1 space-y-1 px-3 py-4">
+          {navItems.map(item => {
+            const Icon = item.icon
+
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.path === '/'}
+                className={({ isActive }) =>
+                  [
+                    'grid grid-cols-[18px_minmax(0,1fr)] items-center gap-3 rounded-md border px-3 py-2.5 no-underline transition-colors',
+                    isActive
+                      ? 'border-[#dbeafe] bg-[#f8fbff] text-[#0f766e] shadow-[inset_3px_0_0_#0f766e]'
+                      : 'border-transparent text-[#536471] hover:border-[#e5e7eb] hover:bg-[#f9fafb] hover:text-[#111827]',
+                  ].join(' ')
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon size={17} strokeWidth={1.9} className={isActive ? 'text-[#0f766e]' : 'text-[#94a3b8]'} />
+                    <span className="min-w-0">
+                      <span className="block text-[15px] font-[510] leading-5">{item.label}</span>
+                      <span className={`mt-0.5 block truncate text-[11px] leading-4 ${isActive ? 'text-[#3f7f78]' : 'text-[#9ca3af]'}`}>
+                        {item.desc}
+                      </span>
+                    </span>
+                  </>
+                )}
+              </NavLink>
+            )
+          })}
         </nav>
 
         {/* Market Toggle */}
-        <a href="/us/" className="flex items-center gap-1.5 px-3 py-2.5 mx-2 no-underline rounded-lg hover:opacity-70 transition-opacity"
-          style={{ color: '#6b7280', fontSize: '13px' }}>
+        <a href="/us/" className="mx-3 mb-3 flex h-9 items-center justify-between rounded-md border border-[#e5e7eb] bg-[#f9fafb] px-3 text-[13px] font-[510] text-[#4b5563] no-underline transition-colors hover:border-[#dbeafe] hover:bg-[#f8fbff] hover:text-[#0f766e]">
           <span>美股</span>
-          <span style={{ fontSize: '11px' }}>→</span>
+          <ArrowUpRight size={14} />
         </a>
 
         {/* Footer */}
-        <div className="px-5 py-4 text-xs" style={{ color: '#ccc', borderTop: '1px solid #f0f0f0' }}>
+        <div className="px-5 py-4 text-xs" style={{ color: '#9ca3af', borderTop: '1px solid #eef2f7' }}>
           v0.2 · 数据仅供参考
         </div>
       </aside>
