@@ -3,16 +3,11 @@ import { Link } from 'react-router-dom'
 import {
   Activity,
   ArrowUp,
-  Clock3,
   ExternalLink,
   Filter,
-  Network,
-  TrendingDown,
-  TrendingUp,
 } from 'lucide-react'
 import { api, NewsItem } from '@/api'
 import { Card } from '@/components/ui/card'
-import BlastChainModal from '@/components/BlastChainModal'
 
 const PAGE_SIZE = 40
 
@@ -244,12 +239,8 @@ function FilterPanel({
 
 function NewsRow({
   item,
-  selected,
-  onSelect,
 }: {
   item: NewsItem
-  selected: boolean
-  onSelect: () => void
 }) {
   const tone = getTone(item)
   const color = getToneColor(tone)
@@ -259,7 +250,7 @@ function NewsRow({
   return (
     <article
       className="grid w-full min-w-0 grid-cols-[52px_minmax(0,1fr)] gap-2 rounded-lg border bg-white p-0 text-left transition-colors hover:border-[#d1d5db] sm:grid-cols-[68px_minmax(0,1fr)] md:grid-cols-[72px_minmax(0,1fr)_164px]"
-      style={{ borderColor: selected ? color : '#e5e7eb', boxShadow: selected ? `inset 3px 0 0 ${color}` : 'none' }}
+      style={{ borderColor: '#e5e7eb' }}
     >
       <div className="flex flex-col items-end gap-2 border-r border-[#f0f0f0] px-2 py-3 sm:px-3 sm:py-4">
         <span className="font-mono text-xs font-semibold tabular-nums text-[#111827] sm:text-sm">{timeLabel}</span>
@@ -331,13 +322,6 @@ function NewsRow({
             <span className="shrink-0 text-xs font-semibold tabular-nums" style={{ color }}>
               {getToneLabel(tone)} {primary.score > 0 ? '+' : ''}{primary.score.toFixed(1)}
             </span>
-            <button
-              type="button"
-              className="h-7 rounded-md border border-[#e5e7eb] bg-white px-2 text-xs font-[510] text-[#4b5563]"
-              onClick={onSelect}
-            >
-              分析
-            </button>
           </div>
         )}
       </div>
@@ -358,127 +342,8 @@ function NewsRow({
           ))}
         </div>
         <div className="mt-2 text-xs text-[#9ca3af]">关联 {item.impact_count} 家</div>
-        <button
-          type="button"
-          className="mt-3 h-8 w-full rounded-md border border-[#e5e7eb] text-xs font-[510] text-[#4b5563] transition-colors hover:bg-[#f9fafb]"
-          onClick={onSelect}
-        >
-          {selected ? '正在分析' : '查看分析'}
-        </button>
       </div>
     </article>
-  )
-}
-
-function ImpactInspector({
-  item,
-  onOpenMap,
-}: {
-  item: NewsItem | undefined
-  onOpenMap: (item: NewsItem) => void
-}) {
-  if (!item) {
-    return (
-      <aside className="min-w-0 xl:sticky xl:top-5 xl:self-start">
-        <Card className="border-[#e5e7eb] bg-white p-5">
-          <p className="text-sm text-[#9ca3af]">暂无可分析新闻</p>
-        </Card>
-      </aside>
-    )
-  }
-
-  const tone = getTone(item)
-  const color = getToneColor(tone)
-  const primary = getPrimaryImpact(item)
-  const { fullLabel } = formatTime(item.published_at)
-
-  return (
-    <aside className="min-w-0 xl:sticky xl:top-5 xl:self-start">
-      <Card className="overflow-hidden border-[#e5e7eb] bg-white p-0">
-        <div className="border-b border-[#f0f0f0] p-5">
-          <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <SourceMark code={item.source.code} />
-            <span className="inline-flex shrink-0 items-center gap-1 text-xs text-[#9ca3af]">
-              <Clock3 size={13} />
-              {fullLabel}
-            </span>
-          </div>
-          <h2 className="break-words text-base font-semibold leading-[1.55] text-[#111827]">{item.title}</h2>
-          <div className="mt-4 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-md" style={{ background: `${color}12`, color }}>
-              {tone === 'positive' ? <TrendingUp size={20} /> : tone === 'negative' ? <TrendingDown size={20} /> : <Activity size={20} />}
-            </div>
-            <div>
-              <p className="text-xs text-[#9ca3af]">最大影响</p>
-              <p className="text-lg font-semibold tabular-nums" style={{ color }}>
-                {primary ? `${primary.score > 0 ? '+' : ''}${primary.score.toFixed(2)}` : '0.00'}
-                <span className="ml-2 text-xs font-[510]">{getToneLabel(tone)}</span>
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {item.market_insight && (
-          <div className="border-b border-[#f0f0f0] p-5">
-            <p className="mb-2 text-xs font-semibold text-[#6b7280]">市场解读</p>
-            <p className="break-words text-sm leading-6 text-[#374151]">{item.market_insight}</p>
-          </div>
-        )}
-
-        <div className="border-b border-[#f0f0f0] p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <p className="text-xs font-semibold text-[#6b7280]">影响公司</p>
-            <span className="text-xs text-[#9ca3af]">{item.impact_count} 家</span>
-          </div>
-          <div className="space-y-2">
-            {item.top_companies.slice(0, 6).map(company => {
-              const companyColor = company.score > 0 ? '#dc2626' : '#059669'
-              return (
-                <Link
-                  key={company.code}
-                  to={`/company/${company.code}`}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-md border border-[#f0f0f0] px-3 py-2 no-underline transition-colors hover:border-[#d1d5db]"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-[510] text-[#111827]">{company.short_name}</p>
-                    <p className="truncate text-xs text-[#9ca3af]">{company.industry}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-semibold tabular-nums" style={{ color: companyColor }}>
-                      {company.score > 0 ? '+' : ''}{company.score.toFixed(1)}
-                    </p>
-                    <p className="text-[11px] text-[#9ca3af]">{company.is_direct ? '直接' : '间接'}</p>
-                  </div>
-                </Link>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 p-5">
-          {item.top_companies.length > 0 && (
-            <button
-              type="button"
-              className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-md bg-[#0f766e] px-3 text-sm font-[510] text-white transition-colors hover:bg-[#115e59]"
-              onClick={() => onOpenMap(item)}
-            >
-              <Network size={16} />
-              影响地图
-            </button>
-          )}
-          {item.url && item.url.startsWith('http') && (
-            <a
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-9 items-center justify-center rounded-md border border-[#e5e7eb] px-3 text-sm font-[510] text-[#4b5563] no-underline transition-colors hover:bg-[#f9fafb]"
-            >
-              <ExternalLink size={16} />
-            </a>
-          )}
-        </div>
-      </Card>
-    </aside>
   )
 }
 
@@ -492,8 +357,6 @@ export default function NewsView() {
   const [typeKey, setTypeKeyState] = useState('')
   const [threshold, setThreshold] = useState(0.01)
   const [offset, setOffset] = useState(0)
-  const [selectedId, setSelectedId] = useState<number | null>(null)
-  const [blastItem, setBlastItem] = useState<NewsItem | null>(null)
 
   const fetchNews = useCallback(async (src: string, type: string, off: number, append: boolean) => {
     if (!append) setLoading(true)
@@ -528,12 +391,10 @@ export default function NewsView() {
 
   const setSourceCode = (value: string) => {
     setSourceCodeState(value)
-    setSelectedId(null)
   }
 
   const setTypeKey = (value: string) => {
     setTypeKeyState(value)
-    setSelectedId(null)
   }
 
   const filteredItems = useMemo(
@@ -541,17 +402,6 @@ export default function NewsView() {
     [items, threshold]
   )
   const grouped = useMemo(() => groupByDay(filteredItems), [filteredItems])
-  const selectedItem = filteredItems.find(item => item.id === selectedId) || filteredItems[0]
-
-  useEffect(() => {
-    if (!filteredItems.length) {
-      setSelectedId(null)
-      return
-    }
-    if (!selectedId || !filteredItems.some(item => item.id === selectedId)) {
-      setSelectedId(filteredItems[0].id)
-    }
-  }, [filteredItems, selectedId])
 
   const handleLoadMore = () => {
     const newOffset = offset + PAGE_SIZE
@@ -587,7 +437,7 @@ export default function NewsView() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1480px] overflow-x-hidden px-3 py-4 sm:px-4 md:px-6 md:py-5 xl:px-8">
+    <div className="mx-auto w-full max-w-[1180px] overflow-x-hidden px-3 py-4 sm:px-4 md:px-6 md:py-5 xl:px-8">
       {error && (
         <div className="mb-4 rounded-md border border-[#fed7aa] bg-[#fff7ed] px-3 py-2 text-sm text-[#c2410c]">
           {error}
@@ -603,7 +453,7 @@ export default function NewsView() {
         setThreshold={setThreshold}
       />
 
-      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0">
         <main className="min-w-0">
           {filteredItems.length === 0 ? (
             <Card className="flex min-h-[260px] flex-col items-center justify-center border-[#e5e7eb] bg-white text-sm text-[#9ca3af]">
@@ -632,8 +482,6 @@ export default function NewsView() {
                         <div key={item.id} className={`animate-fade-in delay-${Math.min(idx % 10 + 1, 10)}`}>
                           <NewsRow
                             item={item}
-                            selected={selectedItem?.id === item.id}
-                            onSelect={() => setSelectedId(item.id)}
                           />
                         </div>
                       ))}
@@ -670,18 +518,7 @@ export default function NewsView() {
             </div>
           )}
         </main>
-
-        <div className="hidden xl:block">
-          <ImpactInspector item={selectedItem} onOpenMap={setBlastItem} />
-        </div>
       </div>
-
-      <BlastChainModal
-        open={blastItem !== null}
-        onClose={() => setBlastItem(null)}
-        title={blastItem?.title || ''}
-        companies={blastItem?.top_companies || []}
-      />
     </div>
   )
 }
