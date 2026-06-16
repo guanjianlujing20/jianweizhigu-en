@@ -12,7 +12,7 @@ const navItems = [
 
 export default function Layout() {
   return (
-    <div className="min-h-screen flex" style={{ background: '#f5f5f5' }}>
+    <div className="flex min-h-screen w-full min-w-0 overflow-x-hidden" style={{ background: '#f5f5f5' }}>
       {/* Left Sidebar */}
       <aside className="hidden md:flex flex-col w-[200px] shrink-0 h-screen sticky top-0"
         style={{ background: '#ffffff', borderRight: '1px solid #e8e8e8' }}>
@@ -81,7 +81,7 @@ export default function Layout() {
       </div>
 
       {/* Main Content — full width, no artificial max-w constraint */}
-      <main className="flex-1 min-h-screen md:pt-0 pt-12">
+      <main className="min-w-0 flex-1 min-h-screen pt-12 pb-14 md:pt-0 md:pb-0">
         <Outlet />
       </main>
 

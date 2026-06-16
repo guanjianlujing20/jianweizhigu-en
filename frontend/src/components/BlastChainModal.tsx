@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import gsap from 'gsap'
+import { Network, X } from 'lucide-react'
 import type { CompanyImpact } from '@/api'
 
 interface Props {
@@ -35,9 +36,10 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
     const h = inner.clientHeight
     const CX = w / 2
     const CY = h / 2
-    const maxR = Math.min(w, h) / 2 - 80
-    const innerR = maxR * 0.5
-    const outerR = maxR * 0.75
+    const compactMap = w < 520
+    const maxR = Math.max(compactMap ? 64 : 120, Math.min(w, h) / 2 - (compactMap ? 56 : 80))
+    const innerR = maxR * (compactMap ? 0.46 : 0.5)
+    const outerR = maxR * (compactMap ? 0.68 : 0.75)
 
     const svg = svgRef.current!
     const tip = tipRef.current!
@@ -131,9 +133,8 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
       // edge label
       const lbl = document.createElement('div')
       lbl.className = 'blast-eline'
-      const reason = c.reason?.slice(0, 4) || ''
-      lbl.textContent = reason
-      lbl.style.cssText = `position:absolute;z-index:15;font-size:10px;color:${color};white-space:nowrap;pointer-events:none;opacity:0;left:${(CX + c.x) / 2}px;top:${(CY + c.y) / 2}px;`
+      lbl.textContent = c.is_direct ? '直接' : '间接'
+      lbl.style.cssText = `position:absolute;z-index:15;font-size:10px;font-weight:600;color:${color};background:#fff;border:1px solid ${color}22;border-radius:6px;padding:1px 5px;white-space:nowrap;pointer-events:none;opacity:0;left:${(CX + c.x) / 2}px;top:${(CY + c.y) / 2}px;box-shadow:0 1px 4px rgba(15,23,42,0.05);`
       box.appendChild(lbl)
       edgeLabels.push(lbl)
 
@@ -178,7 +179,7 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
       const lbl = document.createElement('div')
       lbl.className = 'blast-rlabel'
       lbl.textContent = r.label
-      lbl.style.cssText = `position:absolute;z-index:15;font-size:9px;color:${r.color};pointer-events:none;opacity:0;left:${(a.x + b.x) / 2}px;top:${(a.y + b.y) / 2}px;`
+      lbl.style.cssText = `position:absolute;z-index:15;font-size:9px;font-weight:600;color:${r.color};background:#fff;border:1px solid rgba(234,88,12,0.18);border-radius:6px;padding:1px 5px;pointer-events:none;opacity:0;left:${(a.x + b.x) / 2}px;top:${(a.y + b.y) / 2}px;`
       box.appendChild(lbl)
       relLabels.push(lbl)
     })
@@ -193,15 +194,21 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
       el.style.cssText = `position:absolute;z-index:10;opacity:0;cursor:grab;left:${c.x - 28}px;top:${c.y - 28}px;`
       const sign = score > 0 ? '+' : ''
       const shell = document.createElement('div')
-      shell.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 10px;background:#fff;border-radius:0;'
+      shell.style.cssText = `display:flex;align-items:center;gap:${compactMap ? 6 : 8}px;min-width:${compactMap ? 104 : 126}px;max-width:${compactMap ? 132 : 172}px;padding:${compactMap ? '7px 8px' : '8px 10px'};background:#fff;border:1px solid ${color}22;border-radius:8px;box-shadow:0 10px 24px rgba(15,23,42,0.08);`
       const badge = document.createElement('div')
-      badge.style.cssText = `width:32px;height:32px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex-shrink:0;`
-      badge.textContent = `${sign}${Math.abs(score).toFixed(1)}`
+      const badgeSize = Math.max(compactMap ? 28 : 30, Math.min(compactMap ? 34 : 42, 30 + Math.abs(score) * 10))
+      badge.style.cssText = `width:${badgeSize}px;height:${badgeSize}px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${compactMap ? 10 : 11}px;color:#fff;flex-shrink:0;box-shadow:0 0 0 4px ${color}12;`
+      badge.textContent = `${sign}${score.toFixed(1)}`
       const labelWrap = document.createElement('div')
+      labelWrap.style.cssText = 'min-width:0;'
       const label = document.createElement('div')
-      label.style.cssText = 'font-size:12px;font-weight:600;color:#1f2937;'
+      label.style.cssText = `font-size:${compactMap ? 11 : 12}px;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`
       label.textContent = c.short_name
+      const meta = document.createElement('div')
+      meta.style.cssText = `margin-top:2px;font-size:${compactMap ? 9 : 10}px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`
+      meta.textContent = `${c.is_direct ? '直接影响' : '间接影响'} · ${c.industry || '未分类'}`
       labelWrap.appendChild(label)
+      labelWrap.appendChild(meta)
       shell.appendChild(badge)
       shell.appendChild(labelWrap)
       el.appendChild(shell)
@@ -294,8 +301,8 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
     if (centerRef.current) {
       centerPosRef.current.x = CX
       centerPosRef.current.y = CY
-      centerRef.current.style.left = (CX - 24) + 'px'
-      centerRef.current.style.top = (CY - 24) + 'px'
+      centerRef.current.style.left = (CX - 28) + 'px'
+      centerRef.current.style.top = (CY - 28) + 'px'
       centerRef.current.querySelector('.blast-ripple')?.classList.remove('animating')
 
       // center node drag
@@ -317,8 +324,8 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
           const ny = origY + dy
           centerPosRef.current.x = nx
           centerPosRef.current.y = ny
-          centerDragEl.style.left = (nx - 24) + 'px'
-          centerDragEl.style.top = (ny - 24) + 'px'
+          centerDragEl.style.left = (nx - 28) + 'px'
+          centerDragEl.style.top = (ny - 28) + 'px'
           // update all main lines x1/y1
           drawRef.current.forEach(d => {
             d.line.setAttribute('x1', String(nx))
@@ -418,76 +425,92 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
       className="blast-overlay"
       style={{
         position: 'fixed', inset: 0, zIndex: 9999,
-        background: 'rgba(0,0,0,0.5)', display: open ? 'flex' : 'none',
+        background: 'rgba(15,23,42,0.58)', display: open ? 'flex' : 'none',
         alignItems: 'center', justifyContent: 'center',
+        padding: 14,
       }}
       onClick={(e) => { if (e.target === overlayRef.current) onClose() }}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}
       tabIndex={0}
     >
       <div ref={innerRef} style={{
-        position: 'relative', width: '90vw', maxWidth: 780,
-        height: '90vh', maxHeight: 620,
-        background: '#fff', borderRadius: 16, overflow: 'hidden',
+        position: 'relative', width: '100%', maxWidth: 1040,
+        height: 'min(88dvh, 720px)',
+        background: '#f8fafc',
+        backgroundImage: 'linear-gradient(#e5e7eb 1px, transparent 1px), linear-gradient(90deg, #e5e7eb 1px, transparent 1px)',
+        backgroundSize: '28px 28px',
+        borderRadius: 12,
+        border: '1px solid rgba(255,255,255,0.7)',
+        boxShadow: '0 24px 80px rgba(15,23,42,0.35)',
+        overflow: 'hidden',
       }}>
         {/* info bar */}
         <div style={{
-          position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)',
-          zIndex: 30, background: '#fff', padding: '6px 14px', borderRadius: 20,
-          border: '1px solid #eee', fontSize: 13, color: '#888', whiteSpace: 'nowrap',
-          display: 'flex', gap: 8, alignItems: 'center', maxWidth: '85%',
+          position: 'absolute', top: 0, left: 0, right: 0,
+          zIndex: 30, background: 'rgba(255,255,255,0.94)', padding: '14px 18px',
+          borderBottom: '1px solid #e5e7eb',
+          display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 16, alignItems: 'center',
+          backdropFilter: 'blur(10px)',
         }}>
-          <span style={{ background: '#f0f0f0', padding: '2px 8px', borderRadius: 10, fontSize: 11 }}>
-            💥 新闻
-          </span>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 350 }}>
-            {title}
-          </span>
-          <span style={{ color: '#ddd' }}>|</span>
-          <span>冲击 <strong>{companies.length}</strong> 家</span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <Network size={16} color="#111827" />
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>冲击地图</span>
+              <span style={{ height: 18, padding: '0 7px', borderRadius: 6, background: '#f3f4f6', color: '#6b7280', fontSize: 11, lineHeight: '18px' }}>
+                {companies.length} 家
+              </span>
+            </div>
+            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13, color: '#4b5563' }}>
+              {title}
+            </div>
+          </div>
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 10, paddingRight: 40, flexWrap: 'wrap',
+            fontSize: 11, color: '#6b7280',
+          }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#dc2626' }} />利好
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#059669' }} />利空
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span style={{ width: 14, height: 0, borderTop: '1px dashed #ea580c' }} />同业
+            </span>
+          </div>
         </div>
 
         {/* close button */}
         <button
+          type="button"
+          aria-label="关闭"
           onClick={onClose}
           style={{
-            position: 'absolute', top: 12, right: 16, zIndex: 30,
-            background: 'none', border: 'none', fontSize: 24, color: '#999',
-            cursor: 'pointer', lineHeight: 1, padding: 4,
+            position: 'absolute', top: 12, right: 14, zIndex: 40,
+            width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8, color: '#6b7280',
+            cursor: 'pointer', padding: 0,
           }}
         >
-          ✕
+          <X size={16} />
         </button>
-
-        {/* legend */}
-        <div style={{
-          position: 'absolute', top: 14, right: 50, zIndex: 30,
-          fontSize: 11, color: '#999', display: 'flex', flexDirection: 'column', gap: 5,
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#dc2626' }}></div>利好
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#059669' }}></div>利空
-          </div>
-        </div>
 
         <svg ref={svgRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
 
         {/* shockwave rings */}
         <div className="blast-sw" style={{
           position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-          width: 200, height: 200, borderRadius: '50%', border: '1px solid rgba(0,0,0,0.04)',
+          width: 200, height: 200, borderRadius: '50%', border: '1px solid rgba(37,99,235,0.12)',
           pointerEvents: 'none', zIndex: 1,
         }}></div>
         <div className="blast-sw" style={{
           position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-          width: 360, height: 360, borderRadius: '50%', border: '1px solid rgba(0,0,0,0.025)',
+          width: 360, height: 360, borderRadius: '50%', border: '1px solid rgba(37,99,235,0.09)',
           pointerEvents: 'none', zIndex: 1,
         }}></div>
         <div className="blast-sw" style={{
           position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-          width: 540, height: 540, borderRadius: '50%', border: '1px solid rgba(0,0,0,0.015)',
+          width: 540, height: 540, borderRadius: '50%', border: '1px solid rgba(37,99,235,0.06)',
           pointerEvents: 'none', zIndex: 1,
         }}></div>
 
@@ -500,25 +523,25 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
           }}
         >
           <div style={{
-            width: 48, height: 48, borderRadius: '50%',
-            background: 'radial-gradient(circle at 35% 35%, #5a5a6e, #2d2d3f)',
+            width: 56, height: 56, borderRadius: 14,
+            background: '#111827',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             margin: '0 auto', position: 'relative',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.15), inset 0 -2px 6px rgba(0,0,0,0.2)',
+            boxShadow: '0 14px 34px rgba(15,23,42,0.28), inset 0 1px 0 rgba(255,255,255,0.12)',
           }}>
             <div className="blast-ripple" style={{
-              position: 'absolute', inset: -4, borderRadius: '50%',
-              border: '2px solid rgba(100,140,200,0.15)', pointerEvents: 'none',
+              position: 'absolute', inset: -8, borderRadius: 18,
+              border: '2px solid rgba(37,99,235,0.16)', pointerEvents: 'none',
             }}></div>
             <div className="blast-ripple" style={{
-              position: 'absolute', inset: -12, borderRadius: '50%',
-              border: '1.5px solid rgba(100,140,200,0.15)', pointerEvents: 'none',
+              position: 'absolute', inset: -18, borderRadius: 24,
+              border: '1.5px solid rgba(37,99,235,0.14)', pointerEvents: 'none',
             }}></div>
             <div className="blast-ripple" style={{
-              position: 'absolute', inset: -22, borderRadius: '50%',
-              border: '1px solid rgba(100,140,200,0.15)', pointerEvents: 'none',
+              position: 'absolute', inset: -30, borderRadius: 32,
+              border: '1px solid rgba(37,99,235,0.12)', pointerEvents: 'none',
             }}></div>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="1.5">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.82)" strokeWidth="1.7">
               <circle cx="12" cy="12" r="4" fill="rgba(255,255,255,0.08)"/>
               <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
             </svg>
@@ -527,9 +550,11 @@ const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
 
         {/* tooltip */}
         <div ref={tipRef} style={{
-          position: 'absolute', zIndex: 30, background: 'rgba(0,0,0,0.8)',
-          color: '#fff', padding: '6px 12px', borderRadius: 8, fontSize: 11,
+          position: 'absolute', zIndex: 50, background: '#111827',
+          color: '#fff', padding: '7px 11px', borderRadius: 8, fontSize: 11,
+          maxWidth: 280, lineHeight: 1.5,
           pointerEvents: 'none', opacity: 0, transition: 'opacity 0.15s',
+          boxShadow: '0 12px 28px rgba(15,23,42,0.24)',
         }}></div>
       </div>
 

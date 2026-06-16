@@ -42,6 +42,21 @@
   --font-mono: ui-monospace, 'JetBrains Mono', 'SF Mono', 'Source Han Mono SC', 'Noto Sans Mono CJK SC', monospace;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  overflow-x: hidden;
+}
+
 body {
   background: var(--color-bg-primary);
   color: var(--color-text-primary);
@@ -56,7 +71,7 @@ nav, .card, .score-badge, .sidebar-brand, button, input, select, textarea {
   font-family: var(--font-sans);
 }
 
-.card {
+:where(.card) {
   background: var(--color-bg-card);
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-lg);
@@ -64,7 +79,7 @@ nav, .card, .score-badge, .sidebar-brand, button, input, select, textarea {
   transition: all 0.15s ease;
 }
 
-.card:hover {
+:where(.card:hover) {
   border-color: var(--color-border-default);
 }
 
