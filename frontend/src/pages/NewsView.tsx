@@ -63,11 +63,14 @@ const NEWS_TYPE_LABELS: Record<string, string> = {
 
 type ImpactTone = 'positive' | 'negative' | 'neutral'
 
-const THRESHOLD_PRESETS = [0, 0.05, 0.1, 0.3, 0.5]
+const THRESHOLD_PRESETS = [-1, -0.5, 0, 0.5, 1]
+const BRAND = '#0f766e'
+const BRAND_SOFT = '#ccfbf1'
+const BRAND_BORDER = '#99f6e4'
 
 function clampThreshold(value: number) {
   if (!Number.isFinite(value)) return 0
-  return Math.min(1, Math.max(0, value))
+  return Math.min(1, Math.max(-1, value))
 }
 
 function getSourceName(code: string): string {
@@ -99,9 +102,8 @@ function getPrimaryImpact(item: NewsItem) {
   ), item.top_companies[0])
 }
 
-function getMaxScore(item: NewsItem): number {
-  const primary = getPrimaryImpact(item)
-  return Math.abs(primary?.score ?? 0)
+function getPrimaryScore(item: NewsItem): number {
+  return getPrimaryImpact(item)?.score ?? 0
 }
 
 function getTone(item: NewsItem): ImpactTone {
@@ -169,7 +171,7 @@ function ImpactOverview({
   onSelect: (id: number) => void
 }) {
   const rankedItems = [...items]
-    .sort((a, b) => getMaxScore(b) - getMaxScore(a))
+    .sort((a, b) => getPrimaryScore(b) - getPrimaryScore(a))
     .slice(0, 5)
   const positiveCount = items.filter(item => getTone(item) === 'positive').length
   const negativeCount = items.filter(item => getTone(item) === 'negative').length
@@ -177,11 +179,11 @@ function ImpactOverview({
   const impactedCompanies = items.reduce((sum, item) => sum + item.impact_count, 0)
 
   return (
-    <section className="mb-4 overflow-hidden rounded-lg border border-[#e5e7eb] bg-white">
+    <section className="mb-4 overflow-hidden rounded-lg border border-[#dbeafe] bg-white">
       <div className="flex flex-col gap-3 border-b border-[#f0f0f0] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <Activity size={16} color="#111827" />
-          <span className="text-sm font-semibold text-[#111827]">重点冲击</span>
+          <Activity size={16} color={BRAND} />
+          <span className="text-sm font-semibold text-[#0f172a]">重点新闻</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6b7280]">
           <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-[#dc2626]" />利好 {positiveCount}</span>
@@ -196,20 +198,20 @@ function ImpactOverview({
             <p className="text-lg font-semibold tabular-nums text-[#111827]">{items.length}</p>
           </div>
           <div className="rounded-md bg-[#f9fafb] px-3 py-2">
-            <p className="text-xs text-[#9ca3af]">波及</p>
+            <p className="text-xs text-[#9ca3af]">关联</p>
             <p className="text-lg font-semibold tabular-nums text-[#111827]">{impactedCompanies}</p>
           </div>
           <div className="rounded-md bg-[#f9fafb] px-3 py-2">
-            <p className="text-xs text-[#9ca3af]">最高</p>
+            <p className="text-xs text-[#9ca3af]">最高影响</p>
             <p className="text-lg font-semibold tabular-nums text-[#111827]">
-              {rankedItems[0] ? getMaxScore(rankedItems[0]).toFixed(2) : '0.00'}
+              {rankedItems[0] ? getPrimaryScore(rankedItems[0]).toFixed(2) : '0.00'}
             </p>
           </div>
         </div>
 
         <div className="space-y-2">
           {rankedItems.length === 0 ? (
-            <p className="rounded-md bg-[#f9fafb] px-3 py-4 text-sm text-[#9ca3af]">当前筛选下暂无可排序新闻</p>
+            <p className="rounded-md bg-[#f9fafb] px-3 py-4 text-sm text-[#9ca3af]">当前筛选下暂无重点新闻</p>
           ) : rankedItems.map(item => {
             const tone = getTone(item)
             const color = getToneColor(tone)
@@ -229,7 +231,7 @@ function ImpactOverview({
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-[510] text-[#111827]">{item.title}</span>
                   <span className="mt-0.5 block truncate text-xs text-[#9ca3af]">
-                    {primary ? `${primary.short_name} ${primary.score > 0 ? '+' : ''}${primary.score.toFixed(1)}` : '暂无公司评分'} · 波及 {item.impact_count} 家
+                    {primary ? `${primary.short_name} ${primary.score > 0 ? '+' : ''}${primary.score.toFixed(1)}` : '暂无公司评分'} · 关联 {item.impact_count} 家
                   </span>
                 </span>
                 <span className="rounded-md px-2 py-1 text-xs font-semibold tabular-nums" style={{ color, background: `${color}12` }}>
@@ -251,9 +253,6 @@ function FilterPanel({
   setTypeKey,
   threshold,
   setThreshold,
-  total,
-  visible,
-  hidden,
 }: {
   sourceCode: string
   setSourceCode: (value: string) => void
@@ -261,31 +260,12 @@ function FilterPanel({
   setTypeKey: (value: string) => void
   threshold: number
   setThreshold: (value: number) => void
-  total: number
-  visible: number
-  hidden: number
 }) {
   return (
-    <section className="mb-5 rounded-lg border border-[#e5e7eb] bg-white p-4">
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-2">
-          <Filter size={16} color="#111827" />
-          <h2 className="text-sm font-semibold text-[#111827]">筛选</h2>
-        </div>
-        <div className="grid grid-cols-3 gap-2 text-center sm:w-[320px]">
-          <div className="rounded-md bg-[#f9fafb] px-2 py-1.5">
-            <p className="text-sm font-semibold tabular-nums text-[#111827]">{visible}</p>
-            <p className="text-[11px] text-[#9ca3af]">显示</p>
-          </div>
-          <div className="rounded-md bg-[#f9fafb] px-2 py-1.5">
-            <p className="text-sm font-semibold tabular-nums text-[#111827]">{hidden}</p>
-            <p className="text-[11px] text-[#9ca3af]">隐藏</p>
-          </div>
-          <div className="rounded-md bg-[#f9fafb] px-2 py-1.5">
-            <p className="text-sm font-semibold tabular-nums text-[#111827]">{total}</p>
-            <p className="text-[11px] text-[#9ca3af]">总量</p>
-          </div>
-        </div>
+    <section className="mb-5 rounded-lg border border-[#dbeafe] bg-white p-4 shadow-sm shadow-sky-100/40">
+      <div className="mb-4 flex items-center gap-2">
+        <Filter size={16} color={BRAND} />
+        <h2 className="text-sm font-semibold text-[#0f172a]">新闻筛选</h2>
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[220px_minmax(0,1fr)_360px]">
@@ -312,9 +292,9 @@ function FilterPanel({
                 type="button"
                 className="h-9 min-w-0 truncate rounded-md border px-2 text-xs font-[510] transition-colors"
                 style={{
-                  background: typeKey === t.key ? '#111827' : '#fff',
-                  borderColor: typeKey === t.key ? '#111827' : '#e5e7eb',
-                  color: typeKey === t.key ? '#fff' : '#4b5563',
+                  background: typeKey === t.key ? BRAND_SOFT : '#fff',
+                  borderColor: typeKey === t.key ? BRAND_BORDER : '#e5e7eb',
+                  color: typeKey === t.key ? BRAND : '#4b5563',
                 }}
                 onClick={() => setTypeKey(t.key)}
               >
@@ -326,12 +306,11 @@ function FilterPanel({
 
         <div>
           <div className="mb-1 flex items-center justify-between gap-3">
-            <label className="text-xs font-[510] text-[#6b7280]">冲击阈值</label>
+            <label className="text-xs font-[510] text-[#6b7280]">新闻阈值</label>
             <div className="flex items-center gap-1">
-              <span className="text-xs text-[#9ca3af]">≥</span>
               <input
                 type="number"
-                min={0}
+                min={-1}
                 max={1}
                 step={0.01}
                 value={threshold.toFixed(2)}
@@ -347,9 +326,9 @@ function FilterPanel({
                 type="button"
                 className="h-7 rounded-md border text-[11px] font-[510] tabular-nums transition-colors"
                 style={{
-                  background: Math.abs(threshold - value) < 0.001 ? '#111827' : '#fff',
-                  borderColor: Math.abs(threshold - value) < 0.001 ? '#111827' : '#e5e7eb',
-                  color: Math.abs(threshold - value) < 0.001 ? '#fff' : '#6b7280',
+                  background: Math.abs(threshold - value) < 0.001 ? BRAND_SOFT : '#fff',
+                  borderColor: Math.abs(threshold - value) < 0.001 ? BRAND_BORDER : '#e5e7eb',
+                  color: Math.abs(threshold - value) < 0.001 ? BRAND : '#6b7280',
                 }}
                 onClick={() => setThreshold(value)}
               >
@@ -358,26 +337,21 @@ function FilterPanel({
             ))}
           </div>
           <input
-            className="w-full accent-[#111827]"
+            className="w-full accent-[#0f766e]"
             type="range"
-            min={0}
+            min={-1}
             max={1}
             step={0.01}
             value={threshold}
             onChange={e => setThreshold(clampThreshold(Number(e.target.value)))}
           />
+          <div className="mt-1 flex justify-between text-[10px] text-[#9ca3af]">
+            <span>-1</span>
+            <span>0</span>
+            <span>1</span>
+          </div>
         </div>
       </div>
-
-      {hidden > 0 && (
-        <button
-          type="button"
-          className="mt-3 h-8 rounded-md border border-[#e5e7eb] px-3 text-xs font-[510] text-[#4b5563] transition-colors hover:bg-[#f9fafb]"
-          onClick={() => setThreshold(0)}
-        >
-          显示隐藏的 {hidden} 条
-        </button>
-      )}
     </section>
   )
 }
@@ -467,7 +441,7 @@ function NewsRow({
         )}
         {primary && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-[#f9fafb] px-2.5 py-2 md:hidden">
-            <span className="min-w-0 truncate text-xs font-[510] text-[#6b7280]">波及 {item.impact_count} 家</span>
+            <span className="min-w-0 truncate text-xs font-[510] text-[#6b7280]">关联 {item.impact_count} 家</span>
             <span className="shrink-0 text-xs font-semibold tabular-nums" style={{ color }}>
               {getToneLabel(tone)} {primary.score > 0 ? '+' : ''}{primary.score.toFixed(1)}
             </span>
@@ -497,7 +471,7 @@ function NewsRow({
             </div>
           ))}
         </div>
-        <div className="mt-2 text-xs text-[#9ca3af]">波及 {item.impact_count} 家</div>
+        <div className="mt-2 text-xs text-[#9ca3af]">关联 {item.impact_count} 家</div>
         <button
           type="button"
           className="mt-3 h-8 w-full rounded-md border border-[#e5e7eb] text-xs font-[510] text-[#4b5563] transition-colors hover:bg-[#f9fafb]"
@@ -549,7 +523,7 @@ function ImpactInspector({
               {tone === 'positive' ? <TrendingUp size={20} /> : tone === 'negative' ? <TrendingDown size={20} /> : <Activity size={20} />}
             </div>
             <div>
-              <p className="text-xs text-[#9ca3af]">最大冲击</p>
+              <p className="text-xs text-[#9ca3af]">最大影响</p>
               <p className="text-lg font-semibold tabular-nums" style={{ color }}>
                 {primary ? `${primary.score > 0 ? '+' : ''}${primary.score.toFixed(2)}` : '0.00'}
                 <span className="ml-2 text-xs font-[510]">{getToneLabel(tone)}</span>
@@ -599,11 +573,11 @@ function ImpactInspector({
           {item.top_companies.length > 0 && (
             <button
               type="button"
-              className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-md bg-[#111827] px-3 text-sm font-[510] text-white transition-colors hover:bg-[#1f2937]"
+              className="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-md bg-[#0f766e] px-3 text-sm font-[510] text-white transition-colors hover:bg-[#115e59]"
               onClick={() => onOpenMap(item)}
             >
               <Network size={16} />
-              冲击地图
+              影响地图
             </button>
           )}
           {item.url && item.url.startsWith('http') && (
@@ -630,7 +604,7 @@ export default function NewsView() {
   const [error, setError] = useState('')
   const [sourceCode, setSourceCodeState] = useState('')
   const [typeKey, setTypeKeyState] = useState('')
-  const [threshold, setThreshold] = useState(0.05)
+  const [threshold, setThreshold] = useState(0.01)
   const [offset, setOffset] = useState(0)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [blastItem, setBlastItem] = useState<NewsItem | null>(null)
@@ -677,10 +651,9 @@ export default function NewsView() {
   }
 
   const filteredItems = useMemo(
-    () => items.filter(item => getMaxScore(item) >= threshold),
+    () => items.filter(item => getPrimaryScore(item) >= threshold),
     [items, threshold]
   )
-  const hiddenCount = items.length - filteredItems.length
   const grouped = useMemo(() => groupByDay(filteredItems), [filteredItems])
   const selectedItem = filteredItems.find(item => item.id === selectedId) || filteredItems[0]
 
@@ -742,9 +715,6 @@ export default function NewsView() {
         setTypeKey={setTypeKey}
         threshold={threshold}
         setThreshold={setThreshold}
-        total={total}
-        visible={filteredItems.length}
-        hidden={hiddenCount}
       />
 
       <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
@@ -756,7 +726,7 @@ export default function NewsView() {
               <Activity size={30} color="#d1d5db" className="mb-3" />
               <p>
                 {threshold > 0
-                  ? `暂无冲击力 ≥ ${threshold.toFixed(2)} 的新闻`
+                  ? `暂无影响分 ≥ ${threshold.toFixed(2)} 的新闻`
                   : sourceCode
                     ? `「${getSourceName(sourceCode)}」暂无评分新闻`
                     : '暂无评分新闻'}
