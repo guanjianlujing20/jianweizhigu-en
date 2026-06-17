@@ -27,13 +27,6 @@ export interface CompanyDetail {
   related_news: Array<{ title: string; score: number; reason: string; is_direct: boolean; published_at: string | null; url: string | null }>
 }
 
-export interface DailySummary {
-  date: string; total_news: number; total_scores: number; total_companies: number
-  positive: number; negative: number; avg_score: number; sentiment_label: string
-  top_news: Array<{ id: number; title: string; source_code: string; source_rank: string; published_at: string | null; url: string; market_insight?: string; impact_count: number; total_power: number }>
-  top_companies: Array<{ code: string; short_name: string; industry: string; hit_count: number; total_impact: number; positive: number; negative: number }>
-}
-
 class ApiClient {
   private async get<T>(path: string, params?: Record<string, any>): Promise<T> {
     const query = params ? '?' + new URLSearchParams(
@@ -67,9 +60,6 @@ class ApiClient {
   }
   submitFeedback(content: string, contact?: string) {
     return this.post<{ status: string; message: string }>('/feedback', { content, contact: contact || '' })
-  }
-  getDaily() {
-    return this.get<DailySummary>('/daily')
   }
 }
 

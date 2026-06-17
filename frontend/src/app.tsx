@@ -2,7 +2,6 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
 import NewsView from './pages/NewsView'
 import MarketView from './pages/MarketView'
-import DailyView from './pages/DailyView'
 import AboutView from './pages/AboutView'
 import FeedbackView from './pages/FeedbackView'
 import SourcesView from './pages/SourcesView'
@@ -15,7 +14,6 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<NewsView />} />
         <Route path="/market" element={<MarketView />} />
-        <Route path="/daily" element={<DailyView />} />
         <Route path="/about" element={<AboutView />} />
         <Route path="/feedback" element={<FeedbackView />} />
         <Route path="/sources" element={<SourcesView />} />
