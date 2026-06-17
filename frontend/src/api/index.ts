@@ -56,7 +56,7 @@ class ApiClient {
   getTimeline(params?: { source?: string; news_type?: string; limit?: number; offset?: number }) {
     return this.get<{ items: NewsItem[]; total: number }>('/timeline', params)
   }
-  getCompanies(params?: { keyword?: string; industry?: string; limit?: number }) {
+  getCompanies(params?: { keyword?: string; industry?: string; limit?: number; offset?: number }) {
     return this.get<{ items: CompanyBrief[]; total: number }>('/companies', params)
   }
   getCompany(code: string, days?: number) {

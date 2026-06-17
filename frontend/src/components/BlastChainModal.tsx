@@ -1,6 +1,5 @@
-import { useEffect, useRef } from 'react'
-import gsap from 'gsap'
-import { Network, X } from 'lucide-react'
+import { PointerEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { CircleDot, Network, TrendingDown, TrendingUp, X } from 'lucide-react'
 import type { CompanyImpact } from '@/api'
 
 interface Props {
@@ -10,563 +9,1363 @@ interface Props {
   companies: CompanyImpact[]
 }
 
-const CX = 350, CY = 280
+type ImpactTone = 'positive' | 'negative' | 'neutral'
+type ImpactRing = 'direct' | 'indirect'
+
+interface Point {
+  x: number
+  y: number
+}
+
+interface PositionedImpact extends CompanyImpact {
+  magnitude: number
+  tone: ImpactTone
+  rank: number
+  ring: ImpactRing
+  x: number
+  y: number
+  radius: number
+  angle: number
+}
+
+const MAP_WIDTH = 720
+const MAP_HEIGHT = 560
+const CENTER_X = 360
+const CENTER_Y = 292
+const POSITIVE = '#dc2626'
+const NEGATIVE = '#059669'
+const NEUTRAL = '#64748b'
+const INDUSTRY = '#d97706'
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value))
+}
+
+function normalizeScore(score?: number) {
+  if (!Number.isFinite(score)) return 0
+  return clamp(score ?? 0, -1, 1)
+}
+
+function getTone(score: number): ImpactTone {
+  if (Math.abs(score) < 0.05) return 'neutral'
+  return score > 0 ? 'positive' : 'negative'
+}
+
+function getToneColor(tone: ImpactTone) {
+  if (tone === 'positive') return POSITIVE
+  if (tone === 'negative') return NEGATIVE
+  return NEUTRAL
+}
+
+function getToneLabel(tone: ImpactTone) {
+  if (tone === 'positive') return '利好'
+  if (tone === 'negative') return '利空'
+  return '中性'
+}
+
+function formatScore(score: number) {
+  const normalized = normalizeScore(score)
+  return `${normalized > 0 ? '+' : ''}${normalized.toFixed(2)}`
+}
+
+function truncateText(value: string, maxLength: number) {
+  if (value.length <= maxLength) return value
+  return `${value.slice(0, maxLength - 1)}…`
+}
+
+function formatPercent(value?: number | null) {
+  if (!Number.isFinite(value ?? NaN)) return '--'
+  return `${Math.round(clamp(value ?? 0, 0, 1) * 100)}%`
+}
+
+function flowPath(company: PositionedImpact, hub: Point) {
+  const dx = company.x - hub.x
+  const dy = company.y - hub.y
+  const distance = Math.hypot(dx, dy) || 1
+  const normalX = -dy / distance
+  const normalY = dx / distance
+  const bend = (company.ring === 'direct' ? 18 : 30) * (company.angle >= 0 ? 1 : -1)
+  const c1x = hub.x + dx * 0.34 + normalX * bend
+  const c1y = hub.y + dy * 0.34 + normalY * bend
+  const c2x = hub.x + dx * 0.72 + normalX * bend * 0.42
+  const c2y = hub.y + dy * 0.72 + normalY * bend * 0.42
+
+  return `M ${hub.x.toFixed(1)} ${hub.y.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${company.x.toFixed(1)} ${company.y.toFixed(1)}`
+}
+
+function peerPath(from: PositionedImpact, to: PositionedImpact) {
+  const midX = (from.x + to.x) / 2
+  const midY = (from.y + to.y) / 2
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const distance = Math.hypot(dx, dy) || 1
+  const normalX = -dy / distance
+  const normalY = dx / distance
+  const centerBias = Math.sign((midX - CENTER_X) * normalX + (midY - CENTER_Y) * normalY) || 1
+  const bend = clamp(distance * 0.12, 16, 38) * centerBias
+  const cx = midX + normalX * bend
+  const cy = midY + normalY * bend
+
+  return `M ${from.x.toFixed(1)} ${from.y.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}`
+}
+
+function placeRing(
+  items: Array<CompanyImpact & { magnitude: number; tone: ImpactTone; rank: number }>,
+  ring: ImpactRing,
+  angleOffset = 0,
+): PositionedImpact[] {
+  const total = items.length
+  const radiusX = ring === 'direct' ? 154 : 260
+  const radiusY = ring === 'direct' ? 108 : 188
+
+  return items.map((item, index) => {
+    const one = total <= 1
+    const angle = one
+      ? -Math.PI / 2 + angleOffset
+      : -Math.PI / 2 + angleOffset + (Math.PI * 2 * index) / total
+    const nodeRadius = clamp(15 + item.magnitude * 17, 16, 32)
+
+    return {
+      ...item,
+      ring,
+      angle,
+      x: CENTER_X + Math.cos(angle) * radiusX,
+      y: CENTER_Y + Math.sin(angle) * radiusY,
+      radius: nodeRadius,
+    }
+  })
+}
+
+function buildMap(companies: CompanyImpact[]): PositionedImpact[] {
+  const normalized = companies
+    .map((company, index) => {
+      const score = normalizeScore(company.score)
+      return {
+        ...company,
+        score,
+        magnitude: Math.abs(score),
+        tone: getTone(score),
+        rank: index + 1,
+      }
+    })
+    .sort((a, b) => b.magnitude - a.magnitude)
+    .map((company, index) => ({ ...company, rank: index + 1 }))
+
+  const direct = normalized.filter(company => company.is_direct)
+  const indirect = normalized.filter(company => !company.is_direct)
+
+  return [
+    ...placeRing(direct, 'direct'),
+    ...placeRing(indirect, 'indirect', Math.PI / Math.max(indirect.length, 8)),
+  ].sort((a, b) => a.rank - b.rank)
+}
+
+function ringLabel(ring: ImpactRing) {
+  return ring === 'direct' ? '直接影响' : '间接影响'
+}
 
 export default function BlastChainModal({ open, onClose, title, companies }: Props) {
-const overlayRef = useRef<HTMLDivElement>(null)
-const svgRef = useRef<SVGSVGElement>(null)
-const centerRef = useRef<HTMLDivElement>(null)
-const tipRef = useRef<HTMLDivElement>(null)
-const innerRef = useRef<HTMLDivElement>(null)
-const tlRef = useRef<gsap.core.Timeline | null>(null)
-const posRef = useRef<any[]>([])
-const drawRef = useRef<{ line: SVGLineElement; x2: number; y2: number }[]>([])
-const elblRef = useRef<HTMLDivElement[]>([])
-const nodeElsRef = useRef<HTMLDivElement[]>([])
-const relsRef = useRef<{ from: number; to: number }[]>([])
-const rllnRef = useRef<SVGLineElement[]>([])
-const rllbRef = useRef<HTMLDivElement[]>([])
-const centerPosRef = useRef<{ x: number; y: number }>({ x: CX, y: CY })
+  const baseImpacts = useMemo(() => buildMap(companies), [companies])
+  const svgRef = useRef<SVGSVGElement>(null)
+  const [nodePositions, setNodePositions] = useState<Record<string, { x: number; y: number }>>({})
+  const [hubPosition, setHubPosition] = useState<Point>({ x: CENTER_X, y: CENTER_Y })
+  const [draggingCode, setDraggingCode] = useState<string | null>(null)
+  const [draggingHub, setDraggingHub] = useState(false)
+  const impacts = useMemo(() => (
+    baseImpacts.map(company => {
+      const position = nodePositions[company.code]
+      return position ? { ...company, ...position } : company
+    })
+  ), [baseImpacts, nodePositions])
+  const strongest = impacts[0]
+  const [selectedCode, setSelectedCode] = useState<string | null>(null)
+  const [hoveredCode, setHoveredCode] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!open || !svgRef.current || !innerRef.current) return
+    if (!open) return
+    setHoveredCode(null)
+    setDraggingCode(null)
+    setDraggingHub(false)
+    setNodePositions({})
+    setHubPosition({ x: CENTER_X, y: CENTER_Y })
+    setSelectedCode(previous => (
+      impacts.some(company => company.code === previous)
+        ? previous
+        : strongest?.code ?? null
+    ))
+  }, [open, baseImpacts, strongest?.code])
 
-    const inner = innerRef.current
-    const w = inner.clientWidth
-    const h = inner.clientHeight
-    const CX = w / 2
-    const CY = h / 2
-    const compactMap = w < 520
-    const maxR = Math.max(compactMap ? 64 : 120, Math.min(w, h) / 2 - (compactMap ? 56 : 80))
-    const innerR = maxR * (compactMap ? 0.46 : 0.5)
-    const outerR = maxR * (compactMap ? 0.68 : 0.75)
+  useEffect(() => {
+    if (!open) return
 
-    const svg = svgRef.current!
-    const tip = tipRef.current!
-    const box = inner
-    const cleanupFns: Array<() => void> = []
-    let timeline: gsap.core.Timeline | null = null
-
-    const removeDynamicElements = () => {
-      svg.innerHTML = ''
-      box.querySelectorAll('.blast-node, .blast-eline, .blast-rlabel, .blast-rline').forEach((el: Element) => el.remove())
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
     }
 
-    const cleanup = () => {
-      if (timeline) timeline.kill()
-      if (tlRef.current === timeline) tlRef.current = null
-      cleanupFns.forEach(fn => fn())
-      removeDynamicElements()
-      tip.style.opacity = '0'
-      tip.textContent = ''
-      posRef.current = []
-      drawRef.current = []
-      elblRef.current = []
-      nodeElsRef.current = []
-      relsRef.current = []
-      rllnRef.current = []
-      rllbRef.current = []
-      centerRef.current?.querySelectorAll('.blast-ripple').forEach((el: Element) => el.classList.remove('animating'))
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
+
+  useEffect(() => {
+    if (!draggingCode && !draggingHub) return
+
+    const endDrag = () => {
+      setDraggingCode(null)
+      setDraggingHub(false)
     }
-
-    // clear previous
-    removeDynamicElements()
-    if (centerRef.current) centerRef.current.style.opacity = '0'
-    box.querySelectorAll('.blast-sw').forEach((el: Element) => (el as HTMLElement).style.opacity = '0.5')
-
-    // ── data ──
-    const N = companies.length
-    if (N === 0) return cleanup
-
-    const innerCos = companies.filter(c => c.is_direct)
-    const outerCos = companies.filter(c => !c.is_direct)
-    const sorted = [...innerCos, ...outerCos]
-
-    let innerIdx = 0, outerIdx = 0
-    const positioned = companies.map(c => {
-      const isIn = c.is_direct
-      const idx = isIn ? innerIdx++ : outerIdx++
-      const total = isIn ? innerCos.length : outerCos.length
-      const angle = -Math.PI / 2 + (2 * Math.PI * idx) / Math.max(total, 1)
-      const r = isIn ? innerR : outerR
-      return { ...c, x: CX + r * Math.cos(angle), y: CY + r * Math.sin(angle), angle }
-    })
-
-    const byId: Record<string, typeof positioned[0]> = {}
-    positioned.forEach(c => { byId[c.code] = c })
-
-    // ── SVG lines ──
-    const ns = 'http://www.w3.org/2000/svg'
-
-    // relation edges (company → company same industry)
-    const rels: { from: number; to: number; label: string; color: string }[] = []
-    for (let i = 0; i < positioned.length; i++) {
-      for (let j = i + 1; j < positioned.length; j++) {
-        if (positioned[i].industry === positioned[j].industry) {
-          rels.push({ from: i, to: j, label: '同业', color: '#e67e22' })
-        }
-      }
+    window.addEventListener('pointerup', endDrag)
+    window.addEventListener('pointercancel', endDrag)
+    return () => {
+      window.removeEventListener('pointerup', endDrag)
+      window.removeEventListener('pointercancel', endDrag)
     }
+  }, [draggingCode, draggingHub])
 
-    const drawnLines: { line: SVGLineElement; x2: number; y2: number }[] = []
-    const edgeLabels: HTMLDivElement[] = []
-    const relLineEls: SVGLineElement[] = []
-    const relLabels: HTMLDivElement[] = []
+  const activeCode = hoveredCode ?? selectedCode
+  const selectedImpact = impacts.find(company => company.code === selectedCode) ?? strongest
+  const activeImpact = impacts.find(company => company.code === activeCode) ?? selectedImpact
+  const industryPeers = useMemo(() => {
+    if (!activeImpact?.industry) return []
+    return impacts.filter(company => (
+      company.code !== activeImpact.code && company.industry === activeImpact.industry
+    ))
+  }, [activeImpact, impacts])
+  const peerCodes = useMemo(() => new Set(industryPeers.map(company => company.code)), [industryPeers])
+  const directCount = impacts.filter(company => company.is_direct).length
+  const positiveCount = impacts.filter(company => company.tone === 'positive').length
+  const negativeCount = impacts.filter(company => company.tone === 'negative').length
 
-    // main lines (center → company)
-    positioned.forEach(c => {
-      const line = document.createElementNS(ns, 'line')
-      const score = c.score ?? 0
-      const color = score > 0 ? '#dc2626' : '#059669'
-      line.setAttribute('x1', String(CX))
-      line.setAttribute('y1', String(CY))
-      line.setAttribute('x2', String(CX))
-      line.setAttribute('y2', String(CY))
-      line.setAttribute('stroke', color)
-      line.setAttribute('stroke-width', c.is_direct ? '2.5' : '1.5')
-      line.setAttribute('stroke-linecap', 'round')
-      line.setAttribute('opacity', '0')
-      svg.appendChild(line)
+  const updateNodePosition = (code: string, event: PointerEvent<SVGGElement>) => {
+    const svgPoint = getSvgPoint(event)
+    if (!svgPoint) return
 
-      drawnLines.push({ line, x2: c.x, y2: c.y })
+    setNodePositions(previous => ({
+      ...previous,
+      [code]: {
+        x: clamp(svgPoint.x, 70, MAP_WIDTH - 70),
+        y: clamp(svgPoint.y, 76, MAP_HEIGHT - 64),
+      },
+    }))
+  }
 
-      // edge label
-      const lbl = document.createElement('div')
-      lbl.className = 'blast-eline'
-      lbl.textContent = c.is_direct ? '直接' : '间接'
-      lbl.style.cssText = `position:absolute;z-index:15;font-size:10px;font-weight:600;color:${color};background:#fff;border:1px solid ${color}22;border-radius:6px;padding:1px 5px;white-space:nowrap;pointer-events:none;opacity:0;left:${(CX + c.x) / 2}px;top:${(CY + c.y) / 2}px;box-shadow:0 1px 4px rgba(15,23,42,0.05);`
-      box.appendChild(lbl)
-      edgeLabels.push(lbl)
+  const getSvgPoint = (event: PointerEvent<SVGGElement>): Point | null => {
+    const svg = svgRef.current
+    if (!svg) return null
 
-      // tooltip
-      const onLineEnter = () => {
-        tip.textContent = c.reason || ''
-        tip.style.opacity = '1'
-      }
-      const onLineMove = (e: MouseEvent) => {
-        const rect = box.getBoundingClientRect()
-        tip.style.left = (e.clientX - rect.left + 12) + 'px'
-        tip.style.top = (e.clientY - rect.top - 10) + 'px'
-      }
-      const onLineLeave = () => { tip.style.opacity = '0' }
-      line.addEventListener('mouseenter', onLineEnter)
-      line.addEventListener('mousemove', onLineMove)
-      line.addEventListener('mouseleave', onLineLeave)
-      cleanupFns.push(() => {
-        line.removeEventListener('mouseenter', onLineEnter)
-        line.removeEventListener('mousemove', onLineMove)
-        line.removeEventListener('mouseleave', onLineLeave)
-      })
+    const point = svg.createSVGPoint()
+    point.x = event.clientX
+    point.y = event.clientY
+    const screenCtm = svg.getScreenCTM()
+    if (!screenCtm) return null
+
+    return point.matrixTransform(screenCtm.inverse())
+  }
+
+  const updateHubPosition = (event: PointerEvent<SVGGElement>) => {
+    const svgPoint = getSvgPoint(event)
+    if (!svgPoint) return
+
+    setHubPosition({
+      x: clamp(svgPoint.x, 78, MAP_WIDTH - 78),
+      y: clamp(svgPoint.y, 86, MAP_HEIGHT - 86),
     })
+  }
 
-    // relation lines
-    rels.forEach(r => {
-      const a = positioned[r.from]
-      const b = positioned[r.to]
-      const line = document.createElementNS(ns, 'line')
-      line.setAttribute('class', 'blast-rline')
-      line.setAttribute('x1', String(a.x))
-      line.setAttribute('y1', String(a.y))
-      line.setAttribute('x2', String(b.x))
-      line.setAttribute('y2', String(b.y))
-      line.setAttribute('stroke', r.color)
-      line.setAttribute('stroke-width', '1')
-      line.setAttribute('stroke-dasharray', '4,3')
-      line.setAttribute('opacity', '0')
-      svg.appendChild(line)
-      relLineEls.push(line)
+  const startNodeDrag = (company: PositionedImpact, event: PointerEvent<SVGGElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    setSelectedCode(company.code)
+    setHoveredCode(company.code)
+    setDraggingCode(company.code)
+    updateNodePosition(company.code, event)
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
 
-      const lbl = document.createElement('div')
-      lbl.className = 'blast-rlabel'
-      lbl.textContent = r.label
-      lbl.style.cssText = `position:absolute;z-index:15;font-size:9px;font-weight:600;color:${r.color};background:#fff;border:1px solid rgba(234,88,12,0.18);border-radius:6px;padding:1px 5px;pointer-events:none;opacity:0;left:${(a.x + b.x) / 2}px;top:${(a.y + b.y) / 2}px;`
-      box.appendChild(lbl)
-      relLabels.push(lbl)
-    })
+  const moveNodeDrag = (company: PositionedImpact, event: PointerEvent<SVGGElement>) => {
+    if (draggingCode !== company.code) return
+    event.preventDefault()
+    updateNodePosition(company.code, event)
+  }
 
-    // ── company nodes ──
-    const nodeEls: HTMLDivElement[] = []
-    positioned.forEach(c => {
-      const score = c.score ?? 0
-      const color = score > 0 ? '#dc2626' : '#059669'
-      const el = document.createElement('div')
-      el.className = 'blast-node'
-      el.style.cssText = `position:absolute;z-index:10;opacity:0;cursor:grab;left:${c.x - 28}px;top:${c.y - 28}px;`
-      const sign = score > 0 ? '+' : ''
-      const shell = document.createElement('div')
-      shell.style.cssText = `display:flex;align-items:center;gap:${compactMap ? 6 : 8}px;min-width:${compactMap ? 104 : 126}px;max-width:${compactMap ? 132 : 172}px;padding:${compactMap ? '7px 8px' : '8px 10px'};background:#fff;border:1px solid ${color}22;border-radius:8px;box-shadow:0 10px 24px rgba(15,23,42,0.08);`
-      const badge = document.createElement('div')
-      const badgeSize = Math.max(compactMap ? 28 : 30, Math.min(compactMap ? 34 : 42, 30 + Math.abs(score) * 10))
-      badge.style.cssText = `width:${badgeSize}px;height:${badgeSize}px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${compactMap ? 10 : 11}px;color:#fff;flex-shrink:0;box-shadow:0 0 0 4px ${color}12;`
-      badge.textContent = `${sign}${score.toFixed(1)}`
-      const labelWrap = document.createElement('div')
-      labelWrap.style.cssText = 'min-width:0;'
-      const label = document.createElement('div')
-      label.style.cssText = `font-size:${compactMap ? 11 : 12}px;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`
-      label.textContent = c.short_name
-      const meta = document.createElement('div')
-      meta.style.cssText = `margin-top:2px;font-size:${compactMap ? 9 : 10}px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`
-      meta.textContent = `${c.is_direct ? '直接影响' : '间接影响'} · ${c.industry || '未分类'}`
-      labelWrap.appendChild(label)
-      labelWrap.appendChild(meta)
-      shell.appendChild(badge)
-      shell.appendChild(labelWrap)
-      el.appendChild(shell)
-      const nodeIdx = nodeEls.length
-      const onNodePointerDown = (ev: PointerEvent) => {
-        ev.preventDefault()
-        ev.stopPropagation()
-        const boxEl = innerRef.current
-        if (!boxEl) return
-        const startX = ev.clientX
-        const startY = ev.clientY
-        const idx = nodeIdx
-        const orig = posRef.current[idx]
-        if (!orig) return
-        const origX = orig.x
-        const origY = orig.y
-        let moved = false
-        const onMove = (me: PointerEvent) => {
-          moved = true
-          const dx = me.clientX - startX
-          const dy = me.clientY - startY
-          const nx = origX + dx
-          const ny = origY + dy
-          posRef.current[idx].x = nx
-          posRef.current[idx].y = ny
-          el.style.left = (nx - 28) + 'px'
-          el.style.top = (ny - 28) + 'px'
-          // update main line
-          const d = drawRef.current[idx]
-          if (d) {
-            d.line.setAttribute('x2', String(nx))
-            d.line.setAttribute('y2', String(ny))
-            d.x2 = nx; d.y2 = ny
-          }
-          // update edge label (midpoint of center→node)
-          const lbl = elblRef.current[idx]
-          if (lbl) {
-            const cx = boxEl.clientWidth / 2
-            const cy = boxEl.clientHeight / 2
-            lbl.style.left = ((cx + nx) / 2) + 'px'
-            lbl.style.top = ((cy + ny) / 2) + 'px'
-          }
-          // update relation lines connected to this node
-          relsRef.current.forEach((r, ri) => {
-            if (r.from === idx || r.to === idx) {
-              const a = posRef.current[r.from]
-              const b = posRef.current[r.to]
-              const rl = rllnRef.current[ri]
-              if (rl) {
-                rl.setAttribute('x1', String(a.x))
-                rl.setAttribute('y1', String(a.y))
-                rl.setAttribute('x2', String(b.x))
-                rl.setAttribute('y2', String(b.y))
-              }
-              const rlb = rllbRef.current[ri]
-              if (rlb) {
-                rlb.style.left = ((a.x + b.x) / 2) + 'px'
-                rlb.style.top = ((a.y + b.y) / 2) + 'px'
-              }
-            }
-          })
-        }
-        const removeDocumentListeners = () => {
-          document.removeEventListener('pointermove', onMove)
-          document.removeEventListener('pointerup', onUp)
-        }
-        const onUp = () => {
-          removeDocumentListeners()
-        }
-        document.addEventListener('pointermove', onMove)
-        document.addEventListener('pointerup', onUp, { once: true })
-        cleanupFns.push(removeDocumentListeners)
-      }
-      el.addEventListener('pointerdown', onNodePointerDown)
-      cleanupFns.push(() => el.removeEventListener('pointerdown', onNodePointerDown))
-      box.appendChild(el)
-      nodeEls.push(el)
-    })
-
-    // store references for drag
-    posRef.current = positioned
-    drawRef.current = drawnLines
-    elblRef.current = edgeLabels
-    nodeElsRef.current = nodeEls
-    relsRef.current = rels
-    rllnRef.current = relLineEls
-    rllbRef.current = relLabels
-
-    // ── center node ──
-    if (centerRef.current) {
-      centerPosRef.current.x = CX
-      centerPosRef.current.y = CY
-      centerRef.current.style.left = (CX - 28) + 'px'
-      centerRef.current.style.top = (CY - 28) + 'px'
-      centerRef.current.querySelector('.blast-ripple')?.classList.remove('animating')
-
-      // center node drag
-      const centerDragEl = centerRef.current
-      const onCenterPointerDown = (ev: PointerEvent) => {
-        ev.preventDefault()
-        ev.stopPropagation()
-        const boxEl = innerRef.current
-        if (!boxEl) return
-        const startX = ev.clientX
-        const startY = ev.clientY
-        const origX = centerPosRef.current.x
-        const origY = centerPosRef.current.y
-        const swEls = boxEl.querySelectorAll('.blast-sw')
-        const onMove = (me: PointerEvent) => {
-          const dx = me.clientX - startX
-          const dy = me.clientY - startY
-          const nx = origX + dx
-          const ny = origY + dy
-          centerPosRef.current.x = nx
-          centerPosRef.current.y = ny
-          centerDragEl.style.left = (nx - 28) + 'px'
-          centerDragEl.style.top = (ny - 28) + 'px'
-          // update all main lines x1/y1
-          drawRef.current.forEach(d => {
-            d.line.setAttribute('x1', String(nx))
-            d.line.setAttribute('y1', String(ny))
-          })
-          // update all edge labels
-          elblRef.current.forEach((lbl, i) => {
-            const c = posRef.current[i]
-            if (c && lbl) {
-              lbl.style.left = ((nx + c.x) / 2) + 'px'
-              lbl.style.top = ((ny + c.y) / 2) + 'px'
-            }
-          })
-          // update shockwave rings
-          swEls.forEach((sw: Element) => {
-            const swEl = sw as HTMLElement
-            swEl.style.transform = 'none'
-            swEl.style.left = (nx - swEl.offsetWidth / 2) + 'px'
-            swEl.style.top = (ny - swEl.offsetHeight / 2) + 'px'
-          })
-        }
-        const removeDocumentListeners = () => {
-          document.removeEventListener('pointermove', onMove)
-          document.removeEventListener('pointerup', onUp)
-        }
-        const onUp = () => {
-          removeDocumentListeners()
-        }
-        document.addEventListener('pointermove', onMove)
-        document.addEventListener('pointerup', onUp, { once: true })
-        cleanupFns.push(removeDocumentListeners)
-      }
-      centerDragEl.addEventListener('pointerdown', onCenterPointerDown)
-      cleanupFns.push(() => centerDragEl.removeEventListener('pointerdown', onCenterPointerDown))
+  const endNodeDrag = (event: PointerEvent<SVGGElement>) => {
+    if (draggingCode) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
     }
+    setDraggingCode(null)
+  }
 
-    // ── GSAP animation ──
-    if (tlRef.current) tlRef.current.kill()
+  const startHubDrag = (event: PointerEvent<SVGGElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    setDraggingHub(true)
+    setHoveredCode(null)
+    updateHubPosition(event)
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
 
-    const tl = gsap.timeline({ paused: true })
-    timeline = tl
-    tlRef.current = tl
+  const moveHubDrag = (event: PointerEvent<SVGGElement>) => {
+    if (!draggingHub) return
+    event.preventDefault()
+    updateHubPosition(event)
+  }
 
-    // reset
-    gsap.set(nodeEls, { opacity: 0, scale: 0.8 })
-    gsap.set(edgeLabels, { opacity: 0 })
-    gsap.set(relLabels, { opacity: 0 })
-    gsap.set(relLineEls, { opacity: 0 })
-    drawnLines.forEach(d => { gsap.set(d.line, { attr: { x2: CX, y2: CY }, opacity: 0 }) })
-    box.querySelectorAll('.blast-sw').forEach((el: Element) => {
-      gsap.set(el, { scale: 0.3, opacity: 0.5 })
-    })
-    if (centerRef.current) gsap.set(centerRef.current, { scale: 0, opacity: 0 })
-
-    // shockwaves
-    const sw = box.querySelectorAll('.blast-sw')
-    if (sw[0]) tl.to(sw[0], { scale: 1, opacity: 0, duration: 0.6, ease: 'power2.out' }, 0)
-    if (sw[1]) tl.to(sw[1], { scale: 1, opacity: 0, duration: 0.8, ease: 'power2.out' }, 0.05)
-    if (sw[2]) tl.to(sw[2], { scale: 1, opacity: 0, duration: 1.0, ease: 'power2.out' }, 0.1)
-
-    // center
-    if (centerRef.current) {
-      tl.fromTo(centerRef.current, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2.5)' }, 0.2)
-      tl.add('ripple')
-      tl.add(() => {
-        const ripple = centerRef.current?.querySelector('.blast-ripple')
-        if (ripple) ripple.classList.add('animating')
-      }, 'ripple+=0.1')
+  const endHubDrag = (event: PointerEvent<SVGGElement>) => {
+    if (draggingHub) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
     }
+    setDraggingHub(false)
+  }
 
-    // main lines draw
-    const perDelay = 0.12
-    positioned.forEach((c, i) => {
-      const delay = 0.4 + i * perDelay
-      const d = drawnLines[i]
-      if (d) {
-        tl.to(d.line, { attr: { x2: d.x2, y2: d.y2 }, duration: 0.3, ease: 'power2.out', opacity: c.is_direct ? 0.7 : 0.4 }, delay)
-      }
-      tl.to(nodeEls[i], { opacity: 1, scale: 1, duration: 0.35, ease: 'power3.out' }, delay + 0.05)
-      tl.to(edgeLabels[i], { opacity: 1, duration: 0.2, ease: 'power2.out' }, delay + 0.15)
-    })
-
-    // relation edges
-    const relStart = 0.4 + positioned.length * perDelay + 0.3
-    rels.forEach((_, i) => {
-      tl.to(relLineEls[i], { opacity: 0.4, duration: 0.25, ease: 'power2.out' }, relStart + i * 0.15)
-      tl.to(relLabels[i], { opacity: 1, duration: 0.2 }, relStart + i * 0.15 + 0.1)
-    })
-
-    tl.play()
-    return cleanup
-  }, [open, companies, title])
+  if (!open) return null
 
   return (
     <div
-      ref={overlayRef}
-      className="blast-overlay"
-      style={{
-        position: 'fixed', inset: 0, zIndex: 9999,
-        background: 'rgba(15,23,42,0.58)', display: open ? 'flex' : 'none',
-        alignItems: 'center', justifyContent: 'center',
-        padding: 14,
+      className="impact-map-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="冲击地图"
+      onMouseLeave={() => setHoveredCode(null)}
+      onClick={(event) => {
+        if (event.currentTarget === event.target) onClose()
       }}
-      onClick={(e) => { if (e.target === overlayRef.current) onClose() }}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}
-      tabIndex={0}
     >
-      <div ref={innerRef} style={{
-        position: 'relative', width: '100%', maxWidth: 1040,
-        height: 'min(88dvh, 720px)',
-        background: '#f8fafc',
-        backgroundImage: 'linear-gradient(#e5e7eb 1px, transparent 1px), linear-gradient(90deg, #e5e7eb 1px, transparent 1px)',
-        backgroundSize: '28px 28px',
-        borderRadius: 12,
-        border: '1px solid rgba(255,255,255,0.7)',
-        boxShadow: '0 24px 80px rgba(15,23,42,0.35)',
-        overflow: 'hidden',
-      }}>
-        {/* info bar */}
-        <div style={{
-          position: 'absolute', top: 0, left: 0, right: 0,
-          zIndex: 30, background: 'rgba(255,255,255,0.94)', padding: '14px 18px',
-          borderBottom: '1px solid #e5e7eb',
-          display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 16, alignItems: 'center',
-          backdropFilter: 'blur(10px)',
-        }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-              <Network size={16} color="#111827" />
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>影响地图</span>
-              <span style={{ height: 18, padding: '0 7px', borderRadius: 6, background: '#f3f4f6', color: '#6b7280', fontSize: 11, lineHeight: '18px' }}>
-                {companies.length} 家
+      <section className="impact-map-modal" onClick={event => event.stopPropagation()}>
+        <header className="impact-map-header">
+          <div className="impact-map-title-block">
+            <div className="impact-map-kicker">
+              <Network size={16} />
+              <span>冲击地图</span>
+              <span className="impact-map-count">{impacts.length} 家公司</span>
+            </div>
+            <h2 title={title}>{title}</h2>
+          </div>
+
+          <div className="impact-map-summary" aria-label="冲击摘要">
+            <span>
+              <strong>{directCount}</strong>
+              直接
+            </span>
+            <span>
+              <strong>{positiveCount}</strong>
+              利好
+            </span>
+            <span>
+              <strong>{negativeCount}</strong>
+              利空
+            </span>
+            {strongest && (
+              <span className={`impact-map-direction impact-map-direction-${strongest.tone}`}>
+                {strongest.tone === 'negative' ? <TrendingDown size={13} /> : <TrendingUp size={13} />}
+                {getToneLabel(strongest.tone)} {formatScore(strongest.score)}
               </span>
+            )}
+          </div>
+
+          <button type="button" className="impact-map-close" aria-label="关闭" onClick={onClose}>
+            <X size={17} />
+          </button>
+        </header>
+
+        {impacts.length === 0 ? (
+          <div className="impact-map-empty">
+            <CircleDot size={22} />
+            <span>暂无可展示的公司影响数据</span>
+          </div>
+        ) : (
+          <div className="impact-map-body">
+            <div className="impact-map-stage" aria-label="公司冲击关系图">
+              <svg ref={svgRef} className="impact-map-svg" viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} role="img">
+                <defs>
+                  {impacts.map(company => {
+                    const color = getToneColor(company.tone)
+                    return (
+                      <linearGradient
+                        key={`${company.code}-gradient`}
+                        id={`impact-edge-${company.code}`}
+                        x1={hubPosition.x}
+                        y1={hubPosition.y}
+                        x2={company.x}
+                        y2={company.y}
+                        gradientUnits="userSpaceOnUse"
+                      >
+                        <stop offset="0%" stopColor={color} stopOpacity="0.08" />
+                        <stop offset="58%" stopColor={color} stopOpacity="0.32" />
+                        <stop offset="100%" stopColor={color} stopOpacity="0.78" />
+                      </linearGradient>
+                    )
+                  })}
+                  <filter id="impact-map-node-shadow" x="-40%" y="-40%" width="180%" height="180%">
+                    <feDropShadow dx="0" dy="8" stdDeviation="8" floodColor="#0f172a" floodOpacity="0.12" />
+                  </filter>
+                  <filter id="impact-map-hub-shadow" x="-40%" y="-40%" width="180%" height="180%">
+                    <feDropShadow dx="0" dy="14" stdDeviation="12" floodColor="#0f172a" floodOpacity="0.18" />
+                  </filter>
+                  <filter id="impact-map-flow-blur" x="-18%" y="-18%" width="136%" height="136%">
+                    <feGaussianBlur stdDeviation="3.5" />
+                  </filter>
+                </defs>
+
+                <rect width={MAP_WIDTH} height={MAP_HEIGHT} rx="8" fill="#fbfcfd" />
+                <g className="impact-map-rings">
+                  <ellipse cx={hubPosition.x} cy={hubPosition.y} rx="154" ry="108" />
+                  <ellipse cx={hubPosition.x} cy={hubPosition.y} rx="260" ry="188" />
+                  <line x1={Math.max(76, hubPosition.x - 284)} y1={hubPosition.y} x2={Math.min(644, hubPosition.x + 284)} y2={hubPosition.y} />
+                  <line x1={hubPosition.x} y1={Math.max(76, hubPosition.y - 216)} x2={hubPosition.x} y2={Math.min(508, hubPosition.y + 216)} />
+                </g>
+                <g className="impact-map-ring-labels">
+                  <text x={Math.min(MAP_WIDTH - 104, hubPosition.x + 162)} y={Math.max(32, hubPosition.y - 102)}>直接影响</text>
+                  <text x={Math.min(MAP_WIDTH - 104, hubPosition.x + 268)} y={Math.max(50, hubPosition.y - 184)}>间接影响</text>
+                </g>
+
+                {activeImpact && industryPeers.map(peer => (
+                  <path
+                    key={`${activeImpact.code}-${peer.code}`}
+                    className="impact-map-industry-edge"
+                    d={peerPath(activeImpact, peer)}
+                    stroke={INDUSTRY}
+                  />
+                ))}
+
+                {impacts.map((company, index) => {
+                  const active = company.code === activeCode
+                  const peer = peerCodes.has(company.code)
+                  const focused = Boolean(activeCode)
+                  const muted = focused && !active && !peer
+                  const color = getToneColor(company.tone)
+                  const edgeOpacity = active ? 0.78 : peer ? 0.42 : muted ? 0.08 : company.is_direct ? 0.34 : 0.22
+                  const edgeWidth = (company.is_direct ? 1.05 : 0.82) + company.magnitude * 2 + (active ? 0.75 : 0)
+                  const haloOpacity = active ? 0.2 : peer ? 0.1 : muted ? 0.025 : company.is_direct ? 0.075 : 0.05
+                  const path = flowPath(company, hubPosition)
+
+                  return (
+                    <g key={`${company.code}-edge`} style={{ animationDelay: `${120 + index * 45}ms` }}>
+                      <path
+                        className="impact-map-edge-halo"
+                        d={path}
+                        stroke={color}
+                        strokeWidth={edgeWidth + (company.is_direct ? 9 : 7)}
+                        opacity={haloOpacity}
+                        filter="url(#impact-map-flow-blur)"
+                      />
+                      <path
+                        className={`impact-map-edge impact-map-edge-${company.ring}`}
+                        d={path}
+                        stroke={`url(#impact-edge-${company.code})`}
+                        strokeWidth={edgeWidth}
+                        opacity={edgeOpacity}
+                      />
+                    </g>
+                  )
+                })}
+
+                <g
+                  className={`impact-map-hub${draggingHub ? ' is-dragging' : ''}`}
+                  filter="url(#impact-map-hub-shadow)"
+                  role="button"
+                  tabIndex={0}
+                  aria-label="事件源，可拖动"
+                  onPointerDown={startHubDrag}
+                  onPointerMove={moveHubDrag}
+                  onPointerUp={endHubDrag}
+                  onPointerCancel={endHubDrag}
+                >
+                  <circle className="impact-map-hub-pulse" cx={hubPosition.x} cy={hubPosition.y} r="54" />
+                  <circle className="impact-map-hub-pulse impact-map-hub-pulse-2" cx={hubPosition.x} cy={hubPosition.y} r="82" />
+                  <circle cx={hubPosition.x} cy={hubPosition.y} r="38" fill="#111827" />
+                  <circle cx={hubPosition.x} cy={hubPosition.y} r="26" fill="#1f2937" />
+                  <path
+                    d={`M${hubPosition.x} ${hubPosition.y - 18}v12m0 12v12m-18-18h12m12 0h12`}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.82)"
+                    strokeLinecap="round"
+                    strokeWidth="2"
+                  />
+                  <text x={hubPosition.x} y={hubPosition.y + 59}>事件源</text>
+                </g>
+
+                {impacts.map((company, index) => {
+                  const active = company.code === activeCode
+                  const selected = company.code === selectedCode
+                  const dragging = company.code === draggingCode
+                  const peer = peerCodes.has(company.code)
+                  const focused = Boolean(activeCode)
+                  const muted = focused && !active && !peer
+                  const color = getToneColor(company.tone)
+                  const labelRight = company.x >= CENTER_X
+                  const labelX = company.x + (labelRight ? company.radius + 10 : -company.radius - 10)
+                  const textAnchor = labelRight ? 'start' : 'end'
+
+                  return (
+                    <g
+                      key={company.code}
+                      className={`impact-map-node${active ? ' is-active' : ''}${selected ? ' is-selected' : ''}${peer ? ' is-peer' : ''}${muted ? ' is-muted' : ''}${dragging ? ' is-dragging' : ''}`}
+                      style={{ animationDelay: `${220 + index * 55}ms` }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${company.short_name} ${getToneLabel(company.tone)} ${formatScore(company.score)}`}
+                      onMouseEnter={() => setHoveredCode(company.code)}
+                      onFocus={() => setHoveredCode(company.code)}
+                      onMouseLeave={() => { if (!draggingCode) setHoveredCode(null) }}
+                      onBlur={() => setHoveredCode(null)}
+                      onPointerDown={event => startNodeDrag(company, event)}
+                      onPointerMove={event => moveNodeDrag(company, event)}
+                      onPointerUp={endNodeDrag}
+                      onPointerCancel={endNodeDrag}
+                      onClick={() => setSelectedCode(company.code)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          setSelectedCode(company.code)
+                        }
+                      }}
+                    >
+                      <circle
+                        cx={company.x}
+                        cy={company.y}
+                        r={company.radius + 7}
+                        fill={color}
+                        opacity={dragging ? 0.16 : active ? 0.11 : peer ? 0.08 : 0.04}
+                      />
+                      <circle
+                        cx={company.x}
+                        cy={company.y}
+                        r={company.radius}
+                        fill="#fff"
+                        stroke={color}
+                        strokeWidth={dragging ? 3 : active ? 2.6 : selected ? 2.2 : 1.7}
+                        filter="url(#impact-map-node-shadow)"
+                      />
+                      <circle
+                        cx={company.x}
+                        cy={company.y}
+                        r={clamp(company.radius - 8, 7, 18)}
+                        fill={color}
+                        opacity={active || selected ? 0.96 : 0.86}
+                      />
+                      <text
+                        className="impact-map-node-rank"
+                        x={company.x}
+                        y={company.y + 4}
+                        textAnchor="middle"
+                      >
+                        {company.rank}
+                      </text>
+                      <text
+                        className="impact-map-node-name"
+                        x={labelX}
+                        y={company.y - 4}
+                        textAnchor={textAnchor}
+                      >
+                        {truncateText(company.short_name, 7)}
+                      </text>
+                      <text
+                        className="impact-map-node-score"
+                        x={labelX}
+                        y={company.y + 14}
+                        textAnchor={textAnchor}
+                        fill={color}
+                      >
+                        {formatScore(company.score)}
+                      </text>
+                    </g>
+                  )
+                })}
+              </svg>
+
+              <div className="impact-map-legend" aria-hidden="true">
+                <span><i className="positive" />利好</span>
+                <span><i className="negative" />利空</span>
+                <span><i className="direct" />直接</span>
+                <span><i className="indirect" />间接</span>
+                <span><i className="industry" />同业高亮</span>
+              </div>
             </div>
-            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13, color: '#4b5563' }}>
-              {title}
-            </div>
+
+            <aside className="impact-map-detail">
+              {selectedImpact && (
+                <>
+                  <div className="impact-map-selected">
+                    <div className="impact-map-selected-head">
+                      <div>
+                        <span className="impact-map-selected-label">当前选中</span>
+                        <h3>{selectedImpact.short_name}</h3>
+                      </div>
+                      <span className={`impact-map-score impact-map-score-${selectedImpact.tone}`}>
+                        {formatScore(selectedImpact.score)}
+                      </span>
+                    </div>
+
+                    <div className="impact-map-tags">
+                      <span>{ringLabel(selectedImpact.ring)}</span>
+                      <span>{selectedImpact.industry || '未分类'}</span>
+                      <span>{getToneLabel(selectedImpact.tone)}</span>
+                    </div>
+
+                    <p>{selectedImpact.reason || '暂无更详细的冲击原因。'}</p>
+
+                    <dl className="impact-map-metrics">
+                      <div>
+                        <dt>置信度</dt>
+                        <dd>{formatPercent(selectedImpact.confidence)}</dd>
+                      </div>
+                      <div>
+                        <dt>衰减系数</dt>
+                        <dd>{formatPercent(selectedImpact.decay_rate)}</dd>
+                      </div>
+                      <div>
+                        <dt>同业关联</dt>
+                        <dd>{industryPeers.length}</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <div className="impact-map-ranking">
+                    <div className="impact-map-section-title">
+                      <span>影响排序</span>
+                      <small>按绝对冲击分</small>
+                    </div>
+                    <div className="impact-map-list">
+                      {impacts.map(company => {
+                        const color = getToneColor(company.tone)
+                        return (
+                          <button
+                            key={company.code}
+                            type="button"
+                            className={`impact-map-row${company.code === selectedCode ? ' is-selected' : ''}`}
+                            onClick={() => setSelectedCode(company.code)}
+                            onMouseEnter={() => setHoveredCode(company.code)}
+                            onMouseLeave={() => setHoveredCode(null)}
+                          >
+                            <span className="impact-map-row-rank">{company.rank}</span>
+                            <span className="impact-map-row-main">
+                              <strong>{company.short_name}</strong>
+                              <small>{company.industry || '未分类'} · {ringLabel(company.ring)}</small>
+                            </span>
+                            <span className="impact-map-row-score" style={{ color }}>
+                              {formatScore(company.score)}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+            </aside>
           </div>
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 10, paddingRight: 40, flexWrap: 'wrap',
-            fontSize: 11, color: '#6b7280',
-          }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#dc2626' }} />利好
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#059669' }} />利空
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <span style={{ width: 14, height: 0, borderTop: '1px dashed #ea580c' }} />同业
-            </span>
-          </div>
-        </div>
-
-        {/* close button */}
-        <button
-          type="button"
-          aria-label="关闭"
-          onClick={onClose}
-          style={{
-            position: 'absolute', top: 12, right: 14, zIndex: 40,
-            width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8, color: '#6b7280',
-            cursor: 'pointer', padding: 0,
-          }}
-        >
-          <X size={16} />
-        </button>
-
-        <svg ref={svgRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-
-        {/* shockwave rings */}
-        <div className="blast-sw" style={{
-          position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-          width: 200, height: 200, borderRadius: '50%', border: '1px solid rgba(37,99,235,0.12)',
-          pointerEvents: 'none', zIndex: 1,
-        }}></div>
-        <div className="blast-sw" style={{
-          position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-          width: 360, height: 360, borderRadius: '50%', border: '1px solid rgba(37,99,235,0.09)',
-          pointerEvents: 'none', zIndex: 1,
-        }}></div>
-        <div className="blast-sw" style={{
-          position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)',
-          width: 540, height: 540, borderRadius: '50%', border: '1px solid rgba(37,99,235,0.06)',
-          pointerEvents: 'none', zIndex: 1,
-        }}></div>
-
-        {/* center node */}
-        <div
-          ref={centerRef}
-          style={{
-            position: 'absolute', zIndex: 20, cursor: 'grab',
-            textAlign: 'center', opacity: 0,
-          }}
-        >
-          <div style={{
-            width: 56, height: 56, borderRadius: 14,
-            background: '#111827',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            margin: '0 auto', position: 'relative',
-            boxShadow: '0 14px 34px rgba(15,23,42,0.28), inset 0 1px 0 rgba(255,255,255,0.12)',
-          }}>
-            <div className="blast-ripple" style={{
-              position: 'absolute', inset: -8, borderRadius: 18,
-              border: '2px solid rgba(37,99,235,0.16)', pointerEvents: 'none',
-            }}></div>
-            <div className="blast-ripple" style={{
-              position: 'absolute', inset: -18, borderRadius: 24,
-              border: '1.5px solid rgba(37,99,235,0.14)', pointerEvents: 'none',
-            }}></div>
-            <div className="blast-ripple" style={{
-              position: 'absolute', inset: -30, borderRadius: 32,
-              border: '1px solid rgba(37,99,235,0.12)', pointerEvents: 'none',
-            }}></div>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.82)" strokeWidth="1.7">
-              <circle cx="12" cy="12" r="4" fill="rgba(255,255,255,0.08)"/>
-              <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
-            </svg>
-          </div>
-        </div>
-
-        {/* tooltip */}
-        <div ref={tipRef} style={{
-          position: 'absolute', zIndex: 50, background: '#111827',
-          color: '#fff', padding: '7px 11px', borderRadius: 8, fontSize: 11,
-          maxWidth: 280, lineHeight: 1.5,
-          pointerEvents: 'none', opacity: 0, transition: 'opacity 0.15s',
-          boxShadow: '0 12px 28px rgba(15,23,42,0.24)',
-        }}></div>
-      </div>
+        )}
+      </section>
 
       <style>{`
-        .blast-ripple.animating {
-          animation: blastExpand 1.2s ease-out infinite;
+        .impact-map-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 9999;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 14px;
+          background: rgba(15, 23, 42, 0.54);
         }
-        .blast-ripple.animating:nth-child(2) { animation-delay: 0.15s; }
-        .blast-ripple.animating:nth-child(3) { animation-delay: 0.35s; }
-        @keyframes blastExpand {
-          0%   { transform: scale(0.5); opacity: 0.5; }
-          100% { transform: scale(1); opacity: 0; }
+
+        .impact-map-modal {
+          width: min(1120px, calc(100vw - 28px));
+          max-height: min(88dvh, 760px);
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          border: 1px solid rgba(255, 255, 255, 0.76);
+          border-radius: 8px;
+          background: #ffffff;
+          box-shadow: 0 30px 90px rgba(15, 23, 42, 0.34);
+          color: #111827;
+          font-family: var(--font-sans);
+        }
+
+        .impact-map-header {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto 34px;
+          align-items: center;
+          gap: 16px;
+          padding: 15px 16px 14px 18px;
+          border-bottom: 1px solid #e5e7eb;
+          background: rgba(255, 255, 255, 0.96);
+        }
+
+        .impact-map-title-block {
+          min-width: 0;
+        }
+
+        .impact-map-kicker {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          color: #0f766e;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .impact-map-count {
+          height: 19px;
+          display: inline-flex;
+          align-items: center;
+          padding: 0 7px;
+          border: 1px solid #ccfbf1;
+          border-radius: 6px;
+          background: #f0fdfa;
+          color: #0f766e;
+          font-size: 11px;
+        }
+
+        .impact-map-title-block h2 {
+          margin: 5px 0 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          color: #111827;
+          font-size: 15px;
+          font-weight: 650;
+          line-height: 1.4;
+        }
+
+        .impact-map-summary {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 8px;
+          color: #6b7280;
+          font-size: 12px;
+          white-space: nowrap;
+        }
+
+        .impact-map-summary > span {
+          height: 28px;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 0 9px;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          background: #f9fafb;
+        }
+
+        .impact-map-summary strong {
+          color: #111827;
+          font-weight: 750;
+        }
+
+        .impact-map-direction {
+          font-weight: 650;
+        }
+
+        .impact-map-direction-positive {
+          color: ${POSITIVE};
+          border-color: rgba(220, 38, 38, 0.16) !important;
+          background: rgba(254, 242, 242, 0.9) !important;
+        }
+
+        .impact-map-direction-negative {
+          color: ${NEGATIVE};
+          border-color: rgba(5, 150, 105, 0.16) !important;
+          background: rgba(236, 253, 245, 0.9) !important;
+        }
+
+        .impact-map-direction-neutral {
+          color: ${NEUTRAL};
+        }
+
+        .impact-map-close {
+          width: 34px;
+          height: 34px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          background: #ffffff;
+          color: #6b7280;
+          cursor: pointer;
+          transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+        }
+
+        .impact-map-close:hover {
+          border-color: #d1d5db;
+          background: #f9fafb;
+          color: #111827;
+        }
+
+        .impact-map-body {
+          min-height: 0;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) 318px;
+          flex: 1;
+        }
+
+        .impact-map-stage {
+          position: relative;
+          min-width: 0;
+          min-height: 520px;
+          overflow: hidden;
+          background:
+            radial-gradient(circle at 50% 48%, rgba(15, 118, 110, 0.045), transparent 35%),
+            linear-gradient(180deg, #fcfdfe 0%, #f8fafc 100%);
+        }
+
+        .impact-map-svg {
+          width: 100%;
+          height: 100%;
+          min-height: 520px;
+          display: block;
+          touch-action: none;
+        }
+
+        .impact-map-rings ellipse,
+        .impact-map-rings line {
+          fill: none;
+          stroke: #d8e2ea;
+          stroke-width: 1;
+          opacity: 0.42;
+        }
+
+        .impact-map-rings line {
+          stroke-dasharray: 2 14;
+          opacity: 0.16;
+        }
+
+        .impact-map-ring-labels text {
+          fill: #94a3b8;
+          font-size: 12px;
+          font-weight: 650;
+          letter-spacing: 0;
+        }
+
+        .impact-map-edge {
+          stroke-linecap: round;
+          fill: none;
+          mix-blend-mode: multiply;
+          animation: impactMapFade 0.42s ease both;
+          transition: opacity 0.18s ease, stroke-width 0.18s ease;
+        }
+
+        .impact-map-edge-halo {
+          fill: none;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+          pointer-events: none;
+        }
+
+        .impact-map-edge-direct {
+          stroke-dasharray: none;
+        }
+
+        .impact-map-edge-indirect {
+          stroke-dasharray: 1 7;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+
+        .impact-map-industry-edge {
+          fill: none;
+          stroke-width: 1.15;
+          stroke-dasharray: 1 9;
+          stroke-linecap: round;
+          opacity: 0;
+          animation: impactMapPeer 0.24s ease both;
+        }
+
+        .impact-map-hub text {
+          fill: #334155;
+          font-size: 12px;
+          font-weight: 700;
+          text-anchor: middle;
+        }
+
+        .impact-map-hub {
+          cursor: grab;
+          outline: none;
+          touch-action: none;
+        }
+
+        .impact-map-hub.is-dragging {
+          cursor: grabbing;
+        }
+
+        .impact-map-hub-pulse {
+          fill: none;
+          stroke: rgba(15, 118, 110, 0.18);
+          stroke-width: 1.7;
+          animation: impactMapPulse 3.4s ease-out infinite;
+        }
+
+        .impact-map-hub-pulse-2 {
+          stroke: rgba(15, 118, 110, 0.1);
+          animation-delay: 0.6s;
+        }
+
+        .impact-map-node {
+          cursor: grab;
+          outline: none;
+          touch-action: none;
+          animation: impactMapFade 0.38s ease both;
+          transition: opacity 0.16s ease;
+        }
+
+        .impact-map-node.is-dragging {
+          cursor: grabbing;
+          opacity: 1;
+        }
+
+        .impact-map-node.is-muted {
+          opacity: 0.22;
+        }
+
+        .impact-map-node.is-peer {
+          opacity: 0.7;
+        }
+
+        .impact-map-node text {
+          pointer-events: none;
+          user-select: none;
+        }
+
+        .impact-map-node-rank {
+          fill: #ffffff;
+          font-size: 11px;
+          font-weight: 800;
+        }
+
+        .impact-map-node-name {
+          fill: #111827;
+          font-size: 13px;
+          font-weight: 750;
+        }
+
+        .impact-map-node-score {
+          font-size: 11px;
+          font-weight: 750;
+        }
+
+        .impact-map-legend {
+          position: absolute;
+          left: 16px;
+          bottom: 14px;
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          padding: 7px 8px;
+          border: 1px solid rgba(226, 232, 240, 0.92);
+          border-radius: 8px;
+          background: rgba(255, 255, 255, 0.84);
+          color: #64748b;
+          font-size: 11px;
+          backdrop-filter: blur(10px);
+        }
+
+        .impact-map-legend span {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+        }
+
+        .impact-map-legend i {
+          display: inline-block;
+          flex: 0 0 auto;
+        }
+
+        .impact-map-legend .positive,
+        .impact-map-legend .negative {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+        }
+
+        .impact-map-legend .positive {
+          background: ${POSITIVE};
+        }
+
+        .impact-map-legend .negative {
+          background: ${NEGATIVE};
+        }
+
+        .impact-map-legend .direct,
+        .impact-map-legend .indirect,
+        .impact-map-legend .industry {
+          width: 18px;
+          height: 0;
+          border-top: 2px solid #94a3b8;
+        }
+
+        .impact-map-legend .indirect,
+        .impact-map-legend .industry {
+          border-top-style: dashed;
+        }
+
+        .impact-map-legend .industry {
+          border-color: ${INDUSTRY};
+        }
+
+        .impact-map-detail {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          border-left: 1px solid #e5e7eb;
+          background: #ffffff;
+        }
+
+        .impact-map-selected {
+          padding: 17px 16px 15px;
+          border-bottom: 1px solid #e5e7eb;
+        }
+
+        .impact-map-selected-head {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 12px;
+        }
+
+        .impact-map-selected-label {
+          display: block;
+          margin-bottom: 4px;
+          color: #94a3b8;
+          font-size: 11px;
+          font-weight: 650;
+        }
+
+        .impact-map-selected h3 {
+          margin: 0;
+          color: #111827;
+          font-size: 19px;
+          font-weight: 760;
+          line-height: 1.25;
+        }
+
+        .impact-map-score {
+          flex: 0 0 auto;
+          min-width: 64px;
+          height: 32px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 8px;
+          font-size: 14px;
+          font-weight: 800;
+        }
+
+        .impact-map-score-positive {
+          background: #fef2f2;
+          color: ${POSITIVE};
+        }
+
+        .impact-map-score-negative {
+          background: #ecfdf5;
+          color: ${NEGATIVE};
+        }
+
+        .impact-map-score-neutral {
+          background: #f1f5f9;
+          color: ${NEUTRAL};
+        }
+
+        .impact-map-tags {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          margin-top: 11px;
+        }
+
+        .impact-map-tags span {
+          max-width: 100%;
+          min-height: 23px;
+          display: inline-flex;
+          align-items: center;
+          padding: 0 8px;
+          border: 1px solid #e5e7eb;
+          border-radius: 7px;
+          background: #f9fafb;
+          color: #475569;
+          font-size: 11px;
+          font-weight: 650;
+        }
+
+        .impact-map-selected p {
+          margin: 13px 0 0;
+          color: #374151;
+          font-size: 13px;
+          line-height: 1.72;
+        }
+
+        .impact-map-metrics {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 8px;
+          margin: 14px 0 0;
+        }
+
+        .impact-map-metrics div {
+          min-width: 0;
+          padding: 8px;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          background: #fbfcfd;
+        }
+
+        .impact-map-metrics dt {
+          margin: 0 0 4px;
+          color: #94a3b8;
+          font-size: 10px;
+          font-weight: 650;
+        }
+
+        .impact-map-metrics dd {
+          margin: 0;
+          color: #111827;
+          font-size: 13px;
+          font-weight: 750;
+        }
+
+        .impact-map-ranking {
+          min-height: 0;
+          display: flex;
+          flex: 1;
+          flex-direction: column;
+          padding: 14px 10px 10px;
+        }
+
+        .impact-map-section-title {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 0 6px 9px;
+          color: #111827;
+          font-size: 13px;
+          font-weight: 760;
+        }
+
+        .impact-map-section-title small {
+          color: #94a3b8;
+          font-size: 11px;
+          font-weight: 600;
+        }
+
+        .impact-map-list {
+          min-height: 0;
+          display: flex;
+          flex: 1;
+          flex-direction: column;
+          gap: 5px;
+          overflow: auto;
+          padding-right: 2px;
+        }
+
+        .impact-map-row {
+          width: 100%;
+          min-height: 50px;
+          display: grid;
+          grid-template-columns: 27px minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 8px;
+          padding: 7px 8px;
+          border: 1px solid transparent;
+          border-radius: 8px;
+          background: transparent;
+          color: #111827;
+          text-align: left;
+          cursor: pointer;
+          transition: border-color 0.16s ease, background 0.16s ease;
+        }
+
+        .impact-map-row:hover,
+        .impact-map-row.is-selected {
+          border-color: #dbeafe;
+          background: #f8fbff;
+        }
+
+        .impact-map-row-rank {
+          width: 25px;
+          height: 25px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 7px;
+          background: #f1f5f9;
+          color: #64748b;
+          font-size: 11px;
+          font-weight: 800;
+        }
+
+        .impact-map-row-main {
+          min-width: 0;
+          display: block;
+        }
+
+        .impact-map-row-main strong,
+        .impact-map-row-main small {
+          display: block;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .impact-map-row-main strong {
+          color: #111827;
+          font-size: 13px;
+          font-weight: 720;
+        }
+
+        .impact-map-row-main small {
+          margin-top: 3px;
+          color: #94a3b8;
+          font-size: 11px;
+          font-weight: 600;
+        }
+
+        .impact-map-row-score {
+          font-size: 12px;
+          font-weight: 820;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .impact-map-empty {
+          min-height: 360px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          color: #94a3b8;
+          font-size: 13px;
+        }
+
+        @keyframes impactMapFade {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+
+        @keyframes impactMapPeer {
+          from { opacity: 0; }
+          to { opacity: 0.58; }
+        }
+
+        @keyframes impactMapPulse {
+          0% { stroke-width: 1.7; opacity: 0.52; }
+          72% { stroke-width: 0.55; opacity: 0; }
+          100% { stroke-width: 0.55; opacity: 0; }
+        }
+
+        @media (max-width: 900px) {
+          .impact-map-modal {
+            max-height: 92dvh;
+          }
+
+          .impact-map-header {
+            grid-template-columns: minmax(0, 1fr) 34px;
+          }
+
+          .impact-map-summary {
+            grid-column: 1 / -1;
+            grid-row: 2;
+            justify-content: flex-start;
+            overflow-x: auto;
+            padding-bottom: 1px;
+          }
+
+          .impact-map-body {
+            display: block;
+            overflow: auto;
+          }
+
+          .impact-map-stage {
+            min-height: 430px;
+            border-bottom: 1px solid #e5e7eb;
+          }
+
+          .impact-map-svg {
+            min-height: 430px;
+          }
+
+          .impact-map-detail {
+            border-left: 0;
+          }
+
+          .impact-map-list {
+            max-height: 310px;
+          }
+        }
+
+        @media (max-width: 520px) {
+          .impact-map-overlay {
+            padding: 8px;
+            align-items: flex-start;
+          }
+
+          .impact-map-modal {
+            width: calc(100vw - 16px);
+            max-height: calc(100dvh - 16px);
+          }
+
+          .impact-map-header {
+            gap: 10px;
+            padding: 12px;
+          }
+
+          .impact-map-title-block h2 {
+            font-size: 14px;
+          }
+
+          .impact-map-summary {
+            gap: 6px;
+            font-size: 11px;
+          }
+
+          .impact-map-summary > span {
+            height: 26px;
+            padding: 0 8px;
+          }
+
+          .impact-map-stage {
+            min-height: 360px;
+          }
+
+          .impact-map-svg {
+            min-height: 360px;
+          }
+
+          .impact-map-node-name {
+            font-size: 12px;
+          }
+
+          .impact-map-node-score {
+            font-size: 10px;
+          }
+
+          .impact-map-ring-labels,
+          .impact-map-legend {
+            display: none;
+          }
+
+          .impact-map-selected {
+            padding: 14px 12px;
+          }
+
+          .impact-map-metrics {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+          }
+
+          .impact-map-ranking {
+            padding: 12px 8px 8px;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .impact-map-edge,
+          .impact-map-node,
+          .impact-map-industry-edge,
+          .impact-map-hub-pulse {
+            animation: none;
+          }
         }
       `}</style>
     </div>

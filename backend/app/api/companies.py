@@ -6,6 +6,16 @@ from app.database import get_db
 
 router = APIRouter(prefix="/api/v1", tags=["companies"])
 
+HOT_COMPANY_CODES = [
+    "600519", "300750", "601318", "600036", "000858", "002594", "601899", "601398",
+    "600900", "600030", "601288", "000333", "601988", "600276", "000651", "600309",
+    "600887", "300760", "000002", "601166", "603259", "002415", "300059", "600000",
+    "601668", "600031", "601012", "300274", "688981", "600406", "002475", "000725",
+    "601919", "601088", "600438", "600089", "000568", "601857", "601601", "600104",
+    "000063", "000001", "600690", "300124", "002352", "600050", "002230", "601728",
+    "600809", "002714",
+]
+
 
 @router.get("/companies")
 def list_companies(
@@ -15,7 +25,7 @@ def list_companies(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    where = []
+    where = ["c.short_name NOT LIKE 'ST%'", "c.short_name NOT LIKE '*ST%'", "c.short_name NOT LIKE 'SST%'"]
     params = {"limit": limit, "offset": offset}
     if keyword:
         where.append("(c.short_name LIKE :kw OR c.code LIKE :kw OR c.name LIKE :kw)")
@@ -25,11 +35,18 @@ def list_companies(
         params["ind"] = f"%{industry}%"
     where_clause = " AND ".join(where) if where else "TRUE"
 
+    order_clause = "c.short_name ASC"
+    if not keyword and not industry:
+        hot_rank = "CASE c.code " + " ".join(
+            f"WHEN '{code}' THEN {idx}" for idx, code in enumerate(HOT_COMPANY_CODES)
+        ) + f" ELSE {len(HOT_COMPANY_CODES)} END"
+        order_clause = f"{hot_rank}, c.short_name ASC"
+
     rows = db.execute(
         text(f"""
             SELECT c.code, c.short_name, c.name, c.industry, c.market, c.main_business
             FROM companies c WHERE {where_clause}
-            ORDER BY c.short_name ASC LIMIT :limit OFFSET :offset
+            ORDER BY {order_clause} LIMIT :limit OFFSET :offset
         """),
         params,
     ).fetchall()

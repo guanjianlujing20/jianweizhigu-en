@@ -13,7 +13,7 @@ import Logo from './Logo'
 
 const navItems: Array<{ path: string; label: string; desc: string; icon: LucideIcon }> = [
   { path: '/', label: '新闻', desc: '新闻视角', icon: Newspaper },
-  { path: '/market', label: '市场', desc: '公司视角', icon: Building2 },
+  { path: '/market', label: '公司', desc: '公司检索', icon: Building2 },
   { path: '/daily', label: '日报', desc: '每日综述', icon: CalendarDays },
   { path: '/about', label: '关于', desc: '关于见微知股', icon: Info },
   { path: '/feedback', label: '反馈', desc: '意见与建议', icon: MessageSquare },
